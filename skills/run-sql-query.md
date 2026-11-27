@@ -1,0 +1,24 @@
+# Run SQL Query
+
+Run a SELECT (read) or DDL/DML mutation (write) against the connected database. `@rightplace/database.query` is read-only; `@rightplace/database.execute` is destructive.
+
+## When to use this skill
+
+- The user explicitly asks to query data ("show rows where …", "count …").
+- The user asks for a schema change ("add column", "drop table") — escalate to `@rightplace/database.execute` with explicit confirmation.
+
+## Steps
+
+1. **Pick the verb.**
+   - SELECT, EXPLAIN, SHOW → `@rightplace/database.query` (read-only, runs without user opt-in).
+   - INSERT, UPDATE, DELETE, CREATE / ALTER / DROP → `@rightplace/database.execute` (destructive — `defaultEnabled: false`; agent must request user opt-in before invoking).
+2. **Author the SQL.** Use the engine's dialect (e.g. backticks for MySQL, double-quotes for Postgres, no `LIMIT` keyword on Cloudflare D1 ALTERs). For mutations, NEVER chain unrelated statements in one call — issue one statement at a time so error attribution is clear.
+3. **Run.** Call `db.query { resourceId, sql }` or `db.execute { resourceId, sql }`. Returns `{ rows, columns }` (query) or `{ rowsAffected, lastInsertId? }` (execute).
+4. **Surface result.** For queries, render rows as a small table; truncate beyond ~50 rows and tell the user. For mutations, confirm `rowsAffected` matches expectation.
+
+## Constraints
+
+- `@rightplace/database.execute` is `safety:destructive`. Always confirm intent and the exact SQL with the user before invoking. Never auto-recover from a mid-batch failure with another `@rightplace/database.execute`.
+- Reads against very large tables can be slow — encourage the user to add `LIMIT` for exploratory queries.
+- Engine-specific SQL: the applet does NOT translate dialects. Match `configJson.dbType` (`mysql` / `postgres` / `sqlite` / `supabase` / `d1`) when authoring.
+- Secrets are never embedded in SQL strings — use parameterised values when the underlying client supports them; otherwise warn the user and avoid string-substitution of secrets.

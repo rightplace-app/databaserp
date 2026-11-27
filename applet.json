@@ -1,0 +1,665 @@
+{
+  "schemaVersion": 2,
+  "runtime": "portable",
+  "id": "@rightplace/database",
+  "version": "0.2.0",
+  "package": {
+    "sdkVersion": "^0.1.0",
+    "minHostVersion": "1.0.0-rc.20",
+    "publisher": {
+      "name": "RightPlace"
+    },
+    "requiresPlatformApi": {
+      "methods": 1,
+      "cloudServers": 1
+    }
+  },
+  "name": "Database",
+  "author": "RightPlace Team",
+  "icon": "Database",
+  "color": "#22c55e",
+  "category": "Data & Storage",
+  "description": "Connect to MySQL, PostgreSQL, SQLite, Supabase, Cloudflare D1. Browse tables and run SQL queries.",
+  "agent_instruction": "Connect to local or remote SQL databases (MySQL, PostgreSQL, SQLite, Supabase, Cloudflare D1) bound to a `database` resource. Read-only verbs: query, listTables. Write verbs: execute (DDL/DML mutations). Credential write: credentials.store. The `@rightplace/database.execute` verb is destructive — ships `defaultEnabled: false`; agent must request user opt-in before running. Resource configJson carries connection metadata (`dbType`, `host`, `port`, `database`, `filePath`, etc.); secrets live in the host vault and never traverse JS.",
+  "maturity": "stable",
+  "published": true,
+  "defaultTabType": "database",
+  "resourceTypes": [
+    "database"
+  ],
+  "scopes": [
+    "database:read",
+    "database:write",
+    "credentials:store",
+    "events:emit",
+    "resources:read",
+    "system:sidecar",
+    "network:http"
+  ],
+  "categories": [
+    {
+      "id": "tables",
+      "label": "Tables"
+    },
+    {
+      "id": "query",
+      "label": "Query"
+    },
+    {
+      "id": "schema",
+      "label": "Schema"
+    },
+    {
+      "id": "data",
+      "label": "Data"
+    },
+    {
+      "id": "system",
+      "label": "System"
+    },
+    {
+      "id": "events",
+      "label": "Events"
+    }
+  ],
+  "methods": [
+    {
+      "name": "@rightplace/database.health",
+      "category": "system",
+      "permission": "database:read",
+      "defaultEnabled": true,
+      "description": "Liveness probe for database sidecar registration. Returns ok + applet id + sidecar pid + node version + timestamp. No params required.",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "appletId": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer"
+          },
+          "nodeVersion": {
+            "type": "string"
+          },
+          "serverTs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "appletId",
+          "pid",
+          "nodeVersion",
+          "serverTs"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only",
+        "metadata",
+        "health"
+      ]
+    },
+    {
+      "name": "@rightplace/database.getResourceContext",
+      "category": "system",
+      "permission": "database:read",
+      "defaultEnabled": true,
+      "description": "Custom `rprp context resource` body for a database resource — connection metadata summary (NEVER includes secrets).",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "folderPath": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resourceId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ],
+        "additionalProperties": false
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only",
+        "metadata",
+        "context"
+      ]
+    },
+    {
+      "name": "@rightplace/database.query",
+      "category": "query",
+      "permission": "database:read",
+      "defaultEnabled": true,
+      "description": "Run a read-only SQL query against the database resource. Returns rows + rowCount. Connection is opened on demand.",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "resourceId",
+          "sql"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
+      ]
+    },
+    {
+      "name": "@rightplace/database.execute",
+      "category": "data",
+      "permission": "database:write",
+      "defaultEnabled": false,
+      "description": "Execute a mutating SQL statement (INSERT / UPDATE / DELETE / DDL). Returns affectedRows. Destructive.",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "resourceId",
+          "sql"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:destructive"
+      ]
+    },
+    {
+      "name": "@rightplace/database.listTables",
+      "category": "tables",
+      "permission": "database:read",
+      "defaultEnabled": true,
+      "description": "List tables in the connected database with row counts.",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resourceId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:getter",
+        "safety:read-only",
+        "metadata"
+      ]
+    }
+  ],
+  "tools": [
+    "@rightplace/database.health",
+    "@rightplace/database.query",
+    "@rightplace/database.execute",
+    "@rightplace/database.listTables"
+  ],
+  "toolVersion": "2026-05-08-200000",
+  "events": {
+    "publishes": [],
+    "subscribes": [
+      "resource-updated"
+    ]
+  },
+  "outboundUrl": [
+    "api.cloudflare.com"
+  ],
+  "folderTemplate": "rightplace/databases/{slug}",
+  "addForm": {
+    "credential": {
+      "stores": [
+        {
+          "keyTemplate": "db-{resourceId}",
+          "secretField": "password",
+          "providerField": "dbType",
+          "authType": "password"
+        },
+        {
+          "keyTemplate": "db-{resourceId}",
+          "secretField": "dbKey",
+          "providerField": "dbType",
+          "authType": "encryption_key"
+        },
+        {
+          "keyTemplate": "db-{resourceId}",
+          "secretField": "anonKey",
+          "providerField": "dbType",
+          "authType": "api_key"
+        }
+      ]
+    },
+    "fields": [
+      {
+        "id": "dbType",
+        "type": "select",
+        "key": "dbType",
+        "label": "Database Type",
+        "options": [
+          {
+            "value": "mysql",
+            "label": "MySQL"
+          },
+          {
+            "value": "postgres",
+            "label": "PostgreSQL"
+          },
+          {
+            "value": "sqlite",
+            "label": "SQLite"
+          },
+          {
+            "value": "supabase",
+            "label": "Supabase"
+          },
+          {
+            "value": "d1",
+            "label": "Cloudflare D1"
+          }
+        ],
+        "defaultValue": "mysql"
+      },
+      {
+        "id": "host",
+        "type": "text",
+        "key": "host",
+        "label": "Host",
+        "placeholder": "localhost",
+        "visibility": {
+          "logic": "any",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "mysql"
+            },
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "postgres"
+            }
+          ]
+        }
+      },
+      {
+        "id": "port",
+        "type": "number",
+        "key": "port",
+        "label": "Port",
+        "defaultValue": 3306,
+        "visibility": {
+          "logic": "any",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "mysql"
+            },
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "postgres"
+            }
+          ]
+        }
+      },
+      {
+        "id": "database",
+        "type": "text",
+        "key": "database",
+        "label": "Database",
+        "visibility": {
+          "logic": "any",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "mysql"
+            },
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "postgres"
+            }
+          ]
+        }
+      },
+      {
+        "id": "user",
+        "type": "text",
+        "key": "user",
+        "label": "User",
+        "visibility": {
+          "logic": "any",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "mysql"
+            },
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "postgres"
+            }
+          ]
+        }
+      },
+      {
+        "id": "password",
+        "type": "rp-secret-input",
+        "key": "password",
+        "label": "Password",
+        "visibility": {
+          "logic": "any",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "mysql"
+            },
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "postgres"
+            }
+          ]
+        }
+      },
+      {
+        "id": "ssl",
+        "type": "checkbox",
+        "key": "ssl",
+        "label": "Use SSL",
+        "defaultValue": false,
+        "visibility": {
+          "logic": "any",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "mysql"
+            },
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "postgres"
+            }
+          ]
+        }
+      },
+      {
+        "id": "filePath",
+        "type": "rp-folder-picker",
+        "key": "filePath",
+        "label": "SQLite File Path",
+        "placeholder": "Choose file or folder",
+        "visibility": {
+          "logic": "all",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "sqlite"
+            }
+          ]
+        }
+      },
+      {
+        "id": "encrypted",
+        "type": "checkbox",
+        "key": "encrypted",
+        "label": "Encrypted (SQLCipher)",
+        "defaultValue": false,
+        "visibility": {
+          "logic": "all",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "sqlite"
+            }
+          ]
+        }
+      },
+      {
+        "id": "dbKey",
+        "type": "rp-secret-input",
+        "key": "dbKey",
+        "label": "Encryption Key",
+        "visibility": {
+          "logic": "all",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "sqlite"
+            },
+            {
+              "fieldId": "encrypted",
+              "op": "eq",
+              "value": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "supabaseUrl",
+        "type": "text",
+        "key": "url",
+        "label": "Supabase URL",
+        "placeholder": "https://<project>.supabase.co",
+        "visibility": {
+          "logic": "all",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "supabase"
+            }
+          ]
+        }
+      },
+      {
+        "id": "anonKey",
+        "type": "rp-secret-input",
+        "key": "anonKey",
+        "label": "Anon Key",
+        "visibility": {
+          "logic": "all",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "supabase"
+            }
+          ]
+        }
+      },
+      {
+        "id": "accountId",
+        "type": "text",
+        "key": "accountId",
+        "label": "Cloudflare Account ID",
+        "visibility": {
+          "logic": "all",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "d1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "databaseId",
+        "type": "text",
+        "key": "databaseId",
+        "label": "D1 Database ID",
+        "visibility": {
+          "logic": "all",
+          "conditions": [
+            {
+              "fieldId": "dbType",
+              "op": "eq",
+              "value": "d1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "name-env",
+        "type": "rp-name-env",
+        "key": "_meta",
+        "label": ""
+      }
+    ]
+  },
+  "frontend": {
+    "entry": "dist/index.js",
+    "mount": "mount"
+  },
+  "widgetPanels": [
+    {
+      "id": "database-widget",
+      "label": "Database",
+      "iconName": "Database",
+      "matchType": "database",
+      "exportName": "WidgetPanel",
+      "order": 50
+    }
+  ],
+  "skills": [
+    {
+      "id": "browse-tables",
+      "title": "Browse Tables",
+      "description": "List tables in the connected database with row + column counts. Read-only.",
+      "path": "skills/browse-tables.md",
+      "requires": [
+        {
+          "method": "@rightplace/database.listTables"
+        },
+        {
+          "method": "@rightplace/database.query"
+        }
+      ]
+    },
+    {
+      "id": "connect-to-database",
+      "title": "Connect to Database",
+      "description": "Open a connection to the database resource so other verbs (`@rightplace/database.query`, `@rightplace/database.execute`, `@rightplace/database.listTables`) can run against it. Connection metadata lives in the resource `configJson`; the s...",
+      "path": "skills/connect-to-database.md",
+      "requires": [
+        {
+          "method": "@rightplace/database.query"
+        },
+        {
+          "method": "@rightplace/database.execute"
+        },
+        {
+          "method": "@rightplace/database.listTables"
+        }
+      ]
+    },
+    {
+      "id": "run-sql-query",
+      "title": "Run SQL Query",
+      "description": "Run a SELECT (read) or DDL/DML mutation (write) against the connected database. `@rightplace/database.query` is read-only; `@rightplace/database.execute` is destructive.",
+      "path": "skills/run-sql-query.md",
+      "requires": [
+        {
+          "method": "@rightplace/database.query"
+        },
+        {
+          "method": "@rightplace/database.execute"
+        }
+      ]
+    }
+  ],
+  "portable": {
+    "profile": "portable-wasm-v1",
+    "methodsEntry": "dist/methods.wasm",
+    "commands": [
+      "cmd_db_execute",
+      "cmd_db_list_tables",
+      "cmd_db_query",
+      "cmd_get_resource"
+    ]
+  },
+  "httpProfile": {
+    "baseUrlTemplate": "https://api.cloudflare.com/client/v4/",
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "valuePrefix": "Bearer ",
+      "credential": {
+        "source": "cloudServer",
+        "key": "cloudflare"
+      }
+    }
+  }
+}
