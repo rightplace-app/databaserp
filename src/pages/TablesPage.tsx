@@ -4,8 +4,9 @@ import { hostInvoke as invoke } from "@rightplace/applet-host-compat/host-invoke
 import { useTabParams } from "@/hooks/useTabParams";
 import { DbTable } from "@rightplace/db-table";
 import type { DbAdapter, DbTableState, DbStatusInfo } from "@rightplace/db-table";
-import { connectResource } from "@/lib/tauri-db-adapter";
+import { connectResource } from "../compat/tauri-db-adapter";
 import { useAppletCtx } from "@rightplace/applet-host-compat/compat/appletCtx";
+import { connectPostgres } from "../compat/postgres-adapter";
 import { connectD1 } from "../compat/d1-adapter";
 import { PaneFooterPortal } from "@/components/layout/PaneFooterPortal";
 import { Database, AlertCircle } from "lucide-react";
@@ -33,10 +34,22 @@ export default function ResourceTablesPage() {
   const [loading, setLoading] = useState(true);
   const adapterRef = useRef<DbAdapter | null>(null);
 
+  const [revision, reconnect] = useState(0);
+  useEffect(() => {
+    const changed = (event: Event) => {
+      if ((event as CustomEvent).detail === resourceId) reconnect(v => v + 1);
+    };
+    window.addEventListener("rightplace:database-changed", changed);
+    return () => window.removeEventListener("rightplace:database-changed", changed);
+  }, [resourceId]);
+
   // Load resource and connect
   useEffect(() => {
     if (!resourceId) return;
     let cancelled = false;
+    setError(null);
+    setLoading(true);
+    setAdapter(null);
 
     (async () => {
       try {
@@ -46,8 +59,8 @@ export default function ResourceTablesPage() {
 
         const config = JSON.parse(res.configJson);
         const dbType = config.dbType || res.provider;
-        if (dbType !== "sqlite" && dbType !== "d1") {
-          setError(`${String(dbType || "").charAt(0).toUpperCase() + String(dbType || "").slice(1)} connections are not yet supported. Only SQLite and Cloudflare D1 databases can be browsed at this time.`);
+        if (dbType !== "sqlite" && dbType !== "d1" && dbType !== "postgres") {
+          setError(`${String(dbType || "").charAt(0).toUpperCase() + String(dbType || "").slice(1)} connections are not yet supported.`);
           setLoading(false);
           return;
         }
@@ -58,10 +71,12 @@ export default function ResourceTablesPage() {
         }
 
         const newAdapter =
-          dbType === "d1"
+          dbType === "postgres"
+            ? await connectPostgres(ctx, resourceId, res.name)
+            : dbType === "d1"
             ? connectD1(ctx, resourceId, String(config.accountId ?? ""), String(config.databaseId ?? ""), res.name)
             : await connectResource(resourceId, res.name);
-        if (cancelled) return;
+        if (cancelled) { await newAdapter.disconnect(); return; }
         adapterRef.current = newAdapter;
         setAdapter(newAdapter);
       } catch (err) {
@@ -72,7 +87,7 @@ export default function ResourceTablesPage() {
     })();
 
     return () => { cancelled = true; };
-  }, [ctx, resourceId]);
+  }, [ctx, resourceId, revision]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -108,6 +123,7 @@ export default function ResourceTablesPage() {
         <div className="text-center max-w-[320px]">
           <AlertCircle size={24} className="mx-auto mb-3 opacity-30" />
           <p>{error}</p>
+          <button className="db-connection__retry mt-3 underline" onClick={() => reconnect(v => v + 1)}>Retry</button>
         </div>
       </div>
     );
@@ -128,6 +144,7 @@ export default function ResourceTablesPage() {
     <div className="page-resource-tables flex h-full bg-background flex-col">
       <DbTable
         adapter={adapter}
+        allowSchemaMutations={adapter.engine !== "postgresql"}
         initialState={(viewState.tableState as unknown as DbTableState | undefined) ?? undefined}
         onStateChange={handleStateChange}
         initialSqlHistory={viewState.sqlHistory}

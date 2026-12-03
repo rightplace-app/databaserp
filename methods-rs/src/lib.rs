@@ -19,6 +19,7 @@ const APPLET_ID: &str = "@rightplace/database";
 
 rp_applet_guest::methods! {
     health => health,
+    saveConnectionSecret => save_connection_secret,
     getResourceContext => get_resource_context,
     query => query,
     execute => execute,
@@ -137,3 +138,23 @@ fn get_resource_context(ctx: &Ctx, params: Value) -> R {
 
 #[cfg(test)]
 mod tests;
+
+fn save_connection_secret(ctx: &Ctx, params: Value) -> R {
+    let id = ctx.resource_id.as_deref().ok_or_else(|| MethodError::invalid("Select a database."))?;
+    if params["resourceId"].as_str() != Some(id) { return Err(MethodError::invalid("Database selection changed.")); }
+    let secret = params["secret"].as_str().filter(|s| !s.is_empty()).ok_or_else(|| MethodError::invalid("Missing secret."))?;
+    let row = invoke(ctx, "cmd_get_resource", json!({"id":id}))?;
+    let config: Value = serde_json::from_str(row["configJson"].as_str().unwrap_or_default())
+        .map_err(|_| MethodError::invalid("Invalid connection."))?;
+    let provider = config["dbType"].as_str().unwrap_or_default();
+    let auth = match provider {
+        "mysql" | "postgres" => "password",
+        "supabase" => "api_key",
+        _ => return Err(MethodError::invalid("Unsupported credential type.")),
+    };
+    invoke(ctx, "cmd_store_db_credential", json!({
+        "key":format!("db-{id}"),"provider":provider,"authType":auth,
+        "label":row["name"],"secret":secret
+    }))?;
+    Ok(json!({"saved":true}))
+}

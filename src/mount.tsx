@@ -1,7 +1,7 @@
-import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ConfirmProvider, ToastProvider } from "@rightplace/ui";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
+import { ConnectionSettings } from "./compat/DbConnectionSection";
 import TablesPage from "./pages/TablesPage";
 import { setViewStateBackend } from "@rightplace/applet-host-compat/compat/useViewState";
 import { TabParamsProvider } from "@rightplace/applet-host-compat/compat/useTabParams";
@@ -24,7 +24,7 @@ interface ViewStateApi {
 
 export function mount(container: HTMLElement, ctx: MountCtxLike): MountReturn {
   // Host-managed tabs — render nothing; the host's own section handles it.
-  if (ctx.tabPath === "settings" || ctx.tabPath === "agent" || ctx.tabPath === "automate") {
+  if (ctx.tabPath === "agent" || ctx.tabPath === "automate") {
     return { unmount: () => {} };
   }
 
@@ -52,23 +52,17 @@ export function mount(container: HTMLElement, ctx: MountCtxLike): MountReturn {
 
   const root: Root = createRoot(container);
   root.render(
-    createElement(
-      ConfirmProvider,
-      null,
-      createElement(
-        ToastProvider,
-        null,
-        createElement(
-          AppletCtxProvider,
-          { value: ctx },
-          createElement(
-            TabParamsProvider,
-            { value: tabParams },
-            createElement(TablesPage),
-          ),
-        ),
-      ),
-    ),
+    <ConfirmProvider>
+      <ToastProvider>
+        <AppletCtxProvider value={ctx}>
+          <TabParamsProvider value={tabParams}>
+            {ctx.tabPath === "settings" || ctx.tabPath === "connection"
+              ? <ConnectionSettings ctx={ctx} />
+              : <TablesPage />}
+          </TabParamsProvider>
+        </AppletCtxProvider>
+      </ToastProvider>
+    </ConfirmProvider>,
   );
 
   return {

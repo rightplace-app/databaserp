@@ -34,7 +34,8 @@
     "events:emit",
     "resources:read",
     "system:sidecar",
-    "network:http"
+    "network:http",
+    "resource:config:write"
   ],
   "categories": [
     {
@@ -250,6 +251,35 @@
         "safety:read-only",
         "metadata"
       ]
+    },
+    {
+      "name": "@rightplace/database.saveConnectionSecret",
+      "category": "system",
+      "permission": "credentials:store",
+      "defaultEnabled": true,
+      "description": "Replace the selected database connection secret.",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resourceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "resourceId"
+        ],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:mutation"
+      ]
     }
   ],
   "tools": [
@@ -349,7 +379,6 @@
         "type": "number",
         "key": "port",
         "label": "Port",
-        "defaultValue": 3306,
         "visibility": {
           "logic": "any",
           "conditions": [
@@ -364,7 +393,8 @@
               "value": "postgres"
             }
           ]
-        }
+        },
+        "placeholder": "PostgreSQL 5432 / MySQL 3306"
       },
       {
         "id": "database",
@@ -647,7 +677,8 @@
       "cmd_db_execute",
       "cmd_db_list_tables",
       "cmd_db_query",
-      "cmd_get_resource"
+      "cmd_get_resource",
+      "cmd_store_db_credential"
     ]
   },
   "httpProfile": {
@@ -661,5 +692,23 @@
         "key": "cloudflare"
       }
     }
-  }
+  },
+  "tabs": [
+    {
+      "id": "content",
+      "label": "Browse"
+    },
+    {
+      "id": "agent"
+    },
+    {
+      "id": "settings",
+      "mountApplet": true
+    },
+    {
+      "id": "connection",
+      "label": "Connection",
+      "mountApplet": true
+    }
+  ]
 }

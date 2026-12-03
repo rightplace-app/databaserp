@@ -1,29 +1,34 @@
 import { useState, useEffect } from "react";
-import { useTabActions } from "@/stores/tabAtoms";
+import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import { hostInvoke as invoke } from "@rightplace/applet-host-compat/host-invoke";
-import { Loader2, Save, Trash2 } from "lucide-react";
+import { Loader2, Save } from "lucide-react";
 import {
   Button,
   Input,
   Label,
   Switch,
 } from "@rightplace/ui";
-import { EnvironmentSelect, type Environment } from "@/components/resource/NameEnvironmentRow";
-
 interface Resource {
   id: string;
-  projectId: string;
-  name: string;
-  resourceType: string;
-  provider: string;
-  environment: string | null;
-  externalId: string | null;
-  status: string | null;
-  lastSeenAt: number | null;
   configJson: string;
-  schemaVersion: number;
-  createdAt: number;
-  updatedAt: number;
+}
+
+export function ConnectionSettings({ ctx }: { ctx: AppletCtx }) {
+  const [resource, setResource] = useState<Resource>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    invoke<Resource | null>("cmd_get_resource", { id: ctx.resourceId }).then(row => {
+      if (!active) return;
+      if (!row || row.id !== ctx.resourceId) throw new Error("Database not found.");
+      if (!DB_TYPES.some(t => t.value === JSON.parse(row.configJson).dbType)) throw new Error("Unknown database type.");
+      setResource(row);
+    }).catch(err => { if (active) setError(String(err)); });
+    return () => { active = false; };
+  }, [ctx.resourceId]);
+  if (error) return <p className="db-connection__error text-destructive" role="alert">{error}</p>;
+  if (!resource || resource.id !== ctx.resourceId) return <p className="db-connection__loading">Loading connection…</p>;
+  return <DbConnectionSection key={resource.id} resource={resource} ctx={ctx} />;
 }
 
 const DB_TYPES = [
@@ -36,29 +41,13 @@ const DB_TYPES = [
 
 type DbType = (typeof DB_TYPES)[number]["value"];
 
-export function DbConnectionSection({ resource, onUpdate }: { resourceId: string; resource: Resource; onUpdate: () => void }) {
-  const { openTab } = useTabActions();
-
-  // Parse existing config
-  const config = (() => {
-    try {
-      return JSON.parse(resource.configJson) as Record<string, unknown>;
-    } catch {
-      return {} as Record<string, unknown>;
-    }
-  })();
-
-  const dbType = (config.dbType as DbType) || "sqlite";
-
-  // Editable resource-level fields
-  const [name, setName] = useState(resource.name);
-  const [environment, setEnvironment] = useState<Environment>(
-    (resource.environment as Environment) || "production"
-  );
+function DbConnectionSection({ resource, ctx }: { resource: Resource; ctx: AppletCtx }) {
+  const config = JSON.parse(resource.configJson) as Record<string, unknown>;
+  const dbType = config.dbType as DbType;
 
   // MySQL / PostgreSQL fields
   const [host, setHost] = useState((config.host as string) || "");
-  const [port, setPort] = useState(String(config.port ?? (dbType === "mysql" ? 3306 : 5432)));
+  const [port, setPort] = useState(String(config.port || (dbType === "mysql" ? 3306 : 5432)));
   const [database, setDatabase] = useState((config.database as string) || "");
   const [user, setUser] = useState((config.user as string) || "");
   const [password, setPassword] = useState("");
@@ -79,9 +68,6 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
   // Reset success message after a delay
   useEffect(() => {
     if (!success) return;
@@ -92,72 +78,51 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
   const handleSave = async () => {
     setError(null);
     setSaving(true);
+    setSuccess(false);
+    let savedConfig = false;
 
     try {
       let updatedConfig: Record<string, unknown> = { dbType };
       let secret = "";
-      let authType = "";
-      let endpoint = "";
 
       if (dbType === "mysql" || dbType === "postgres") {
         if (!host.trim()) { setError("Host is required."); setSaving(false); return; }
         if (!database.trim()) { setError("Database name is required."); setSaving(false); return; }
         if (!user.trim()) { setError("Username is required."); setSaving(false); return; }
+        if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+          setError("Port must be between 1 and 65535."); return;
+        }
         updatedConfig = {
           ...updatedConfig,
           host: host.trim(),
-          port: parseInt(port) || (dbType === "mysql" ? 3306 : 5432),
+          port: Number(port),
           database: database.trim(),
           user: user.trim(),
           ssl,
         };
         secret = password;
-        authType = "password";
-        endpoint = `${host.trim()}:${port}`;
       } else if (dbType === "sqlite") {
         updatedConfig = { ...updatedConfig, filePath, encrypted };
       } else if (dbType === "supabase") {
         if (!supabaseUrl.trim()) { setError("Project URL is required."); setSaving(false); return; }
         updatedConfig = { ...updatedConfig, url: supabaseUrl.trim() };
         secret = anonKey;
-        authType = "api_key";
-        endpoint = supabaseUrl.trim();
       } else if (dbType === "d1") {
         if (!accountId.trim()) { setError("Account ID is required."); setSaving(false); return; }
         if (!databaseId.trim()) { setError("Database ID is required."); setSaving(false); return; }
         updatedConfig = { ...updatedConfig, accountId: accountId.trim(), databaseId: databaseId.trim() };
-        endpoint = `d1://${accountId.trim()}/${databaseId.trim()}`;
       }
 
-      // Update the resource
-      await invoke("cmd_update_resource", {
-        id: resource.id,
-        params: {
-          name: name.trim() || resource.name,
-          environment,
-          configJson: JSON.stringify(updatedConfig),
-        },
-      });
-
-      // Store credential only if user entered a new secret
-      if (secret) {
-        const credentialKey = `db-${resource.id}`;
-        await invoke("cmd_store_db_credential", {
-          key: credentialKey,
-          provider: dbType,
-          authType,
-          label: name.trim() || resource.name,
-          endpoint: endpoint || null,
-          secret,
-        });
-      }
-
+      if (!ctx.sdk.resource) throw new Error("Connection settings are unavailable.");
+      await ctx.sdk.resource.setConfig(resource.id, updatedConfig);
+      savedConfig = true;
+      if (secret) await ctx.methods.saveConnectionSecret({ resourceId: resource.id, secret });
       setSuccess(true);
       setPassword("");
       setAnonKey("");
-      onUpdate();
+      window.dispatchEvent(new CustomEvent("rightplace:database-changed", { detail: resource.id }));
     } catch (err) {
-      setError(String(err));
+      setError(savedConfig ? "Connection saved, but the secret was not updated. Retry saving the secret." : String(err));
     } finally {
       setSaving(false);
     }
@@ -166,7 +131,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
   const dbTypeLabel = DB_TYPES.find((t) => t.value === dbType)?.label || dbType;
 
   return (
-    <div className="space-y-4">
+    <div className="db-connection space-y-4">
       {/* Connection card */}
       <div className="rounded-lg border border-border bg-card p-4 space-y-4">
         {/* DB type badge */}
@@ -180,22 +145,6 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
                 Encrypted
               </span>
             )}
-          </div>
-        </div>
-
-        {/* Name + Environment */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label>Name</Label>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Database name"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Environment</Label>
-            <EnvironmentSelect value={environment} onValueChange={setEnvironment} />
           </div>
         </div>
 
@@ -217,7 +166,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
             <div className="grid grid-cols-[1fr_90px] gap-2">
               <div className="space-y-1.5">
                 <Label>Host</Label>
-                <Input
+                <Input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                   value={host}
                   onChange={(e) => setHost(e.target.value)}
                   placeholder="localhost"
@@ -225,7 +174,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
               </div>
               <div className="space-y-1.5">
                 <Label>Port</Label>
-                <Input
+                <Input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                   value={port}
                   onChange={(e) => setPort(e.target.value)}
                   placeholder={dbType === "mysql" ? "3306" : "5432"}
@@ -235,7 +184,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
                 <Label>Database</Label>
-                <Input
+                <Input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                   value={database}
                   onChange={(e) => setDatabase(e.target.value)}
                   placeholder="my_database"
@@ -243,7 +192,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
               </div>
               <div className="space-y-1.5">
                 <Label>Username</Label>
-                <Input
+                <Input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                   value={user}
                   onChange={(e) => setUser(e.target.value)}
                   placeholder="root"
@@ -253,11 +202,11 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
             <div className="grid grid-cols-[1fr_auto] items-end gap-3">
               <div className="space-y-1.5">
                 <Label>Password</Label>
-                <Input
+                <Input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="Leave blank to keep the saved secret"
                 />
               </div>
               <label className="flex h-9 cursor-pointer items-center gap-2 select-none">
@@ -273,7 +222,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Project URL</Label>
-              <Input
+              <Input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                 value={supabaseUrl}
                 onChange={(e) => setSupabaseUrl(e.target.value)}
                 placeholder="https://abc123.supabase.co"
@@ -281,11 +230,11 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
             </div>
             <div className="space-y-1.5">
               <Label>Anon Key</Label>
-              <Input
+              <Input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                 type="password"
                 value={anonKey}
                 onChange={(e) => setAnonKey(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Leave blank to keep the saved secret"
               />
             </div>
           </div>
@@ -297,7 +246,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
                 <Label>Account ID</Label>
-                <Input
+                <Input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                   value={accountId}
                   onChange={(e) => setAccountId(e.target.value)}
                   placeholder="Cloudflare account ID"
@@ -305,7 +254,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
               </div>
               <div className="space-y-1.5">
                 <Label>Database ID</Label>
-                <Input
+                <Input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                   value={databaseId}
                   onChange={(e) => setDatabaseId(e.target.value)}
                   placeholder="D1 database ID"
@@ -331,7 +280,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
         )}
 
         {/* Save button */}
-        <div className="flex justify-end">
+        {dbType !== "sqlite" && <div className="flex justify-end">
           <Button size="sm" onClick={handleSave} disabled={saving}>
             {saving ? (
               <Loader2 size={13} className="animate-spin" />
@@ -340,59 +289,7 @@ export function DbConnectionSection({ resource, onUpdate }: { resourceId: string
             )}
             {saving ? "Saving..." : "Save"}
           </Button>
-        </div>
-      </div>
-
-      {/* Danger zone */}
-      <div className="rounded-lg border border-destructive/20 p-4 space-y-3">
-        <div>
-          <p className="font-semibold text-destructive">Danger Zone</p>
-          <p className="opacity-70 mt-0.5">
-            Disconnect this database resource from the project.
-          </p>
-        </div>
-        {confirmDelete ? (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={deleting}
-              onClick={async () => {
-                setDeleting(true);
-                try {
-                  await invoke("cmd_delete_resource", { id: resource.id });
-                  openTab(`/project/${resource.projectId}`);
-                } catch (err) {
-                  setError(String(err));
-                } finally {
-                  setDeleting(false);
-                  setConfirmDelete(false);
-                }
-              }}
-            >
-              {deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-              {deleting ? "Disconnecting..." : "Confirm Disconnect"}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmDelete(false)}
-              disabled={deleting}
-            >
-              Cancel
-            </Button>
-          </div>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setConfirmDelete(true)}
-            className="border-destructive/30 text-destructive hover:bg-destructive/10"
-          >
-            <Trash2 size={13} />
-            Disconnect Database
-          </Button>
-        )}
+        </div>}
       </div>
     </div>
   );
