@@ -278,7 +278,7 @@
       },
       "returnsSchema": {},
       "tags": [
-        "kind:mutation"
+        "kind:setter", "safety:write"
       ]
     }
   ],
