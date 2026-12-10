@@ -3,8 +3,8 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
-import { ConnectionSettings } from "../../src/compat/DbConnectionSection";
-import { connectPostgres } from "../../src/compat/postgres-adapter";
+import { ConnectionSettings } from "../../page/compat/DbConnectionSection";
+import { connectPostgres } from "../../page/compat/postgres-adapter";
 
 vi.mock("@rightplace/applet-host-compat/host-invoke", () => ({
   hostInvoke: async () => ({ id: "fixture", configJson: JSON.stringify({

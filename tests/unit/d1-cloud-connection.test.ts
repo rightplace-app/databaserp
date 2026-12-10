@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
-import { connectD1 } from "../../src/compat/d1-adapter";
+import { connectD1 } from "../../page/compat/d1-adapter";
 
 const account = "a".repeat(32);
 const database = "67c8c37b-1208-4333-a554-47ed955fe8bf";
