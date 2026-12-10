@@ -6,11 +6,9 @@ import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import { ConnectionSettings } from "../../page/compat/DbConnectionSection";
 import { connectPostgres } from "../../page/compat/postgres-adapter";
 
-vi.mock("@rightplace/applet-host-compat/host-invoke", () => ({
-  hostInvoke: async () => ({ id: "fixture", configJson: JSON.stringify({
-    dbType: "postgres", host: "localhost", database: "postgres", user: "tester", ssl: true,
-  }) }),
-}));
+const savedRow = { id: "fixture", configJson: JSON.stringify({
+  dbType: "postgres", host: "localhost", database: "postgres", user: "tester", ssl: true,
+}) };
 vi.mock("@rightplace/ui", () => ({
   Button: "button", Label: "label", Input: "input", Switch: ({ checked }: { checked: boolean }) => <span>{String(checked)}</span>,
 }));
@@ -20,7 +18,7 @@ it("renders saved connection fields and keeps a blank password out of resource c
   vi.stubGlobal("React", React);
   const setConfig = vi.fn();
   const saveConnectionSecret = vi.fn();
-  const ctx = { resourceId: "fixture", sdk: { resource: { setConfig } }, methods: { saveConnectionSecret } } as unknown as AppletCtx;
+  const ctx = { resourceId: "fixture", sdk: { resource: { setConfig }, resources: { get: async () => savedRow } }, methods: { saveConnectionSecret } } as unknown as AppletCtx;
   const el = document.createElement("div");
   const root = createRoot(el);
   try {
