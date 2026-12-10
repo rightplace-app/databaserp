@@ -24,9 +24,9 @@ fn replays_every_recorded_typescript_case() {
         let seen: Rc<RefCell<Vec<Value>>> = Rc::default();
         let queue = Rc::new(RefCell::new(replies.into_iter()));
         let (seen_in, queue_in) = (seen.clone(), queue.clone());
+        let case_resource = case["params"]["resourceId"].clone();
         set_op_handler(move |op, params| {
-            assert_eq!(op, "core.invoke");
-            seen_in.borrow_mut().push(json!({ "cmd": params["cmd"], "args": params["args"] }));
+            seen_in.borrow_mut().push(as_recorded(op, params, &case_resource));
             match queue_in.borrow_mut().next() {
                 Some(reply) if reply.get("err").is_some() => Err(("failed".into(), reply["err"].as_str().unwrap().into())),
                 Some(reply) => Ok(reply["ok"].clone()),
@@ -35,7 +35,7 @@ fn replays_every_recorded_typescript_case() {
         });
         let handler = RP_METHODS.iter().find(|(v, _)| *v == verb).unwrap().1;
         let outcome = handler(&ctx(), case["params"].clone());
-        assert_eq!(Value::Array(seen.borrow().clone()), case["calls"], "{name}: core.invoke requests");
+        assert_eq!(Value::Array(seen.borrow().clone()), case["calls"], "{name}: host requests");
         match (&case["error"], outcome) {
             (Value::Null, Ok(result)) => assert_eq!(result, case["result"], "{name}: result"),
             (Value::String(message), Err(err)) => assert_eq!(&err.message, message, "{name}: error"),
@@ -62,10 +62,37 @@ fn missing_required_params_are_invalid() {
     assert_eq!(err.code.as_deref(), Some("invalid_params"));
 }
 
+/// A row call in the form the recordings use: the command it replaced and that command's args.
+fn as_recorded(op: &str, params: &Value, resource_id: &Value) -> Value {
+    let mut args = serde_json::Map::new();
+    let cmd = match op {
+        "sqlConnection.query" | "sqlConnection.execute" | "sqlConnection.listTables" => {
+            args.insert("resourceId".into(), resource_id.clone());
+            for key in ["sql", "params"] {
+                if let Some(v) = params.get(key) {
+                    args.insert(key.into(), v.clone());
+                }
+            }
+            match op {
+                "sqlConnection.query" => "cmd_db_query",
+                "sqlConnection.execute" => "cmd_db_execute",
+                _ => "cmd_db_list_tables",
+            }
+        }
+        "resources.get" => {
+            args.insert("id".into(), params["id"].clone());
+            "cmd_get_resource"
+        }
+        other => panic!("unexpected op {other}"),
+    };
+    json!({ "cmd": cmd, "args": Value::Object(args) })
+}
+
 #[test]
 fn unknown_keys_never_reach_the_command() {
-    set_op_handler(|_, params| {
-        assert_eq!(params["args"], json!({ "resourceId": "R" }));
+    set_op_handler(|op, params| {
+        assert_eq!(op, "sqlConnection.listTables");
+        assert_eq!(*params, json!({}));
         Ok(json!([]))
     });
     list_tables(&ctx(), json!({ "resourceId": "R", "extra": 1 })).unwrap();

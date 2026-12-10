@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
-import { hostInvoke as invoke } from "@rightplace/applet-host-compat/host-invoke";
 import { Loader2, Save } from "lucide-react";
 import {
   Button,
@@ -18,7 +17,7 @@ export function ConnectionSettings({ ctx }: { ctx: AppletCtx }) {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    invoke<Resource | null>("cmd_get_resource", { id: ctx.resourceId }).then(row => {
+    (ctx.sdk.resources!.get(ctx.resourceId ?? "") as Promise<Resource | null>).then(row => {
       if (!active) return;
       if (!row || row.id !== ctx.resourceId) throw new Error("Database not found.");
       if (!DB_TYPES.some(t => t.value === JSON.parse(row.configJson).dbType)) throw new Error("Unknown database type.");
@@ -120,7 +119,7 @@ function DbConnectionSection({ resource, ctx }: { resource: Resource; ctx: Apple
       setSuccess(true);
       setPassword("");
       setAnonKey("");
-      window.dispatchEvent(new CustomEvent("rightplace:database-changed", { detail: resource.id }));
+      ctx.views?.post("database-changed", resource.id);
     } catch (err) {
       setError(savedConfig ? "Connection saved, but the secret was not updated. Retry saving the secret." : String(err));
     } finally {

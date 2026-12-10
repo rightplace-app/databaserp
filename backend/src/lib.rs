@@ -49,9 +49,16 @@ fn pick(params: &Value, required: &[&str], optional: &[&str]) -> Result<Value, M
     Ok(Value::Object(out))
 }
 
-/// `ctx.invoke(cmd, args)` of the Node sidecar.
-fn invoke(ctx: &Ctx, cmd: &str, args: Value) -> R {
-    Ok(ctx.op("core.invoke", json!({ "cmd": cmd, "args": args }))?)
+/// The `sqlConnection.*` rows run the Database commands' code on the invocation's Resource
+/// (in-app layout); the params are checked here as the methods always did.
+fn sql_row(ctx: &Ctx, row: &str, args: Value) -> R {
+    let mut body = serde_json::Map::new();
+    for key in ["sql", "params"] {
+        if let Some(v) = args.get(key) {
+            body.insert(key.to_owned(), v.clone());
+        }
+    }
+    Ok(ctx.op(row, Value::Object(body))?)
 }
 
 fn health(ctx: &Ctx, _: Value) -> R {
@@ -60,15 +67,15 @@ fn health(ctx: &Ctx, _: Value) -> R {
 }
 
 fn query(ctx: &Ctx, params: Value) -> R {
-    invoke(ctx, "cmd_db_query", pick(&params, &["resourceId", "sql"], &["params"])?)
+    sql_row(ctx, "sqlConnection.query", pick(&params, &["resourceId", "sql"], &["params"])?)
 }
 
 fn execute(ctx: &Ctx, params: Value) -> R {
-    invoke(ctx, "cmd_db_execute", pick(&params, &["resourceId", "sql"], &["params"])?)
+    sql_row(ctx, "sqlConnection.execute", pick(&params, &["resourceId", "sql"], &["params"])?)
 }
 
 fn list_tables(ctx: &Ctx, params: Value) -> R {
-    invoke(ctx, "cmd_db_list_tables", pick(&params, &["resourceId"], &[])?)
+    sql_row(ctx, "sqlConnection.listTables", pick(&params, &["resourceId"], &[])?)
 }
 
 fn get_resource_context(ctx: &Ctx, params: Value) -> R {
@@ -77,7 +84,7 @@ fn get_resource_context(ctx: &Ctx, params: Value) -> R {
     let mut lines: Vec<String> = vec!["# Database".into(), String::new(), format!("- **Resource:** `{resource_id}`")];
     let markdown = |lines: &[String]| Ok(json!({ "markdown": format!("{}\n", lines.join("\n")) }));
 
-    let row = match invoke(ctx, "cmd_get_resource", json!({ "id": resource_id })) {
+    let row = match ctx.op("resources.get", json!({ "id": resource_id })).map_err(MethodError::from) {
         Ok(row) => row,
         Err(err) => {
             lines.push(format!("_(Could not load context: {})_", error_string(&err.message)));
@@ -143,7 +150,7 @@ fn save_connection_secret(ctx: &Ctx, params: Value) -> R {
     let id = ctx.resource_id.as_deref().ok_or_else(|| MethodError::invalid("Select a database."))?;
     if params["resourceId"].as_str() != Some(id) { return Err(MethodError::invalid("Database selection changed.")); }
     let secret = params["secret"].as_str().filter(|s| !s.is_empty()).ok_or_else(|| MethodError::invalid("Missing secret."))?;
-    let row = invoke(ctx, "cmd_get_resource", json!({"id":id}))?;
+    let row = ctx.op("resources.get", json!({ "id": id }))?;
     let config: Value = serde_json::from_str(row["configJson"].as_str().unwrap_or_default())
         .map_err(|_| MethodError::invalid("Invalid connection."))?;
     let provider = config["dbType"].as_str().unwrap_or_default();
@@ -152,9 +159,7 @@ fn save_connection_secret(ctx: &Ctx, params: Value) -> R {
         "supabase" => "api_key",
         _ => return Err(MethodError::invalid("Unsupported credential type.")),
     };
-    invoke(ctx, "cmd_store_db_credential", json!({
-        "key":format!("db-{id}"),"provider":provider,"authType":auth,
-        "label":row["name"],"secret":secret
-    }))?;
+    // Kept at db-<id>, where Core's connection reads it.
+    ctx.op("sqlConnection.storeSecret", json!({ "provider": provider, "authType": auth, "label": row["name"], "secret": secret }))?;
     Ok(json!({"saved":true}))
 }

@@ -1,14 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useViewState } from "@/hooks/useViewState";
-import { hostInvoke as invoke } from "@rightplace/applet-host-compat/host-invoke";
-import { useTabParams } from "@/hooks/useTabParams";
+import { useViewState } from "../compat/useViewState.js";
+import { useTabParams } from "../compat/useTabParams.js";
 import { DbTable } from "@rightplace/db-table";
 import type { DbAdapter, DbTableState, DbStatusInfo } from "@rightplace/db-table";
 import { connectResource } from "../compat/tauri-db-adapter";
-import { useAppletCtx } from "@rightplace/applet-host-compat/compat/appletCtx";
+import { useAppletCtx } from "../compat/appletCtx.js";
 import { connectPostgres } from "../compat/postgres-adapter";
 import { connectD1 } from "../compat/d1-adapter";
-import { PaneFooterPortal } from "@/components/layout/PaneFooterPortal";
 import { Database, AlertCircle } from "lucide-react";
 
 interface Resource {
@@ -36,12 +34,11 @@ export default function ResourceTablesPage() {
 
   const [revision, reconnect] = useState(0);
   useEffect(() => {
-    const changed = (event: Event) => {
-      if ((event as CustomEvent).detail === resourceId) reconnect(v => v + 1);
-    };
-    window.addEventListener("rightplace:database-changed", changed);
-    return () => window.removeEventListener("rightplace:database-changed", changed);
-  }, [resourceId]);
+    // The settings tab is another frame: it posts "database-changed" through ctx.views (T1).
+    return ctx.views?.on("database-changed", (data) => {
+      if (data === resourceId) reconnect(v => v + 1);
+    });
+  }, [ctx, resourceId]);
 
   // Load resource and connect
   useEffect(() => {
@@ -53,7 +50,7 @@ export default function ResourceTablesPage() {
 
     (async () => {
       try {
-        const res = await invoke<Resource | null>("cmd_get_resource", { id: resourceId });
+        const res = (await ctx.sdk.resources!.get(resourceId)) as Resource | null;
         if (cancelled) return;
         if (!res) { setError("Resource not found"); setLoading(false); return; }
 
@@ -75,7 +72,7 @@ export default function ResourceTablesPage() {
             ? await connectPostgres(ctx, resourceId, res.name)
             : dbType === "d1"
             ? connectD1(ctx, resourceId, String(config.accountId ?? ""), String(config.databaseId ?? ""), res.name)
-            : await connectResource(resourceId, res.name);
+            : await connectResource(ctx.sdk.dbTable!.invoke, resourceId, res.name);
         if (cancelled) { await newAdapter.disconnect(); return; }
         adapterRef.current = newAdapter;
         setAdapter(newAdapter);
@@ -152,14 +149,16 @@ export default function ResourceTablesPage() {
         hideStatusBar
         onStatusInfo={setStatusInfo}
       />
-      <PaneFooterPortal
-        label={statusInfo?.table ?? undefined}
-        right={
-          statusInfo?.totalRows != null ? (
-            <span>{statusInfo.totalRows.toLocaleString()} row{statusInfo.totalRows !== 1 ? "s" : ""}</span>
-          ) : undefined
-        }
-      />
+      {/* Status row: a framed page draws its own footer. */}
+      <div
+        className="page-resource-tables__footer flex items-center justify-between gap-3 border-t border-border px-3"
+        style={{ height: "var(--toolbar-height, 32px)" }}
+      >
+        <span className="page-resource-tables__footer-label truncate">{statusInfo?.table ?? ""}</span>
+        {statusInfo?.totalRows != null && (
+          <span className="page-resource-tables__footer-rows">{statusInfo.totalRows.toLocaleString()} row{statusInfo.totalRows !== 1 ? "s" : ""}</span>
+        )}
+      </div>
     </div>
   );
 }

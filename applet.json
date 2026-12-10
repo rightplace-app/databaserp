@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "runtime": "portable",
   "id": "@rightplace/database",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "package": {
     "sdkVersion": "^0.1.0",
     "minHostVersion": "1.0.0-rc.20",
@@ -35,7 +35,9 @@
     "resources:read",
     "system:sidecar",
     "network:http",
-    "resource:config:write"
+    "resource:config:write",
+    "database:execute",
+    "database:delete"
   ],
   "categories": [
     {
@@ -278,7 +280,8 @@
       },
       "returnsSchema": {},
       "tags": [
-        "kind:setter", "safety:write"
+        "kind:setter",
+        "safety:write"
       ]
     }
   ],
@@ -619,7 +622,6 @@
       "label": "Database",
       "iconName": "Database",
       "matchType": "database",
-      "exportName": "WidgetPanel",
       "order": 50
     }
   ],
@@ -672,14 +674,7 @@
   ],
   "portable": {
     "profile": "portable-wasm-v1",
-    "methodsEntry": "dist/methods.wasm",
-    "commands": [
-      "cmd_db_execute",
-      "cmd_db_list_tables",
-      "cmd_db_query",
-      "cmd_get_resource",
-      "cmd_store_db_credential"
-    ]
+    "methodsEntry": "dist/methods.wasm"
   },
   "httpProfile": {
     "baseUrlTemplate": "https://api.cloudflare.com/client/v4/",

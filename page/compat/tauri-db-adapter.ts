@@ -4,7 +4,8 @@
  * Each adapter instance is tied to a connection `handle` (UUID) that identifies
  * an open rusqlite::Connection in the DbTableManager pool.
  */
-import { hostInvoke as invoke } from "@rightplace/applet-host-compat/host-invoke";
+/** `ctx.sdk.dbTable.invoke`: Core's database table commands for this page's Resource. */
+export type DbTableInvoke = <T = unknown>(command: string, args?: Record<string, unknown>) => Promise<T>;
 import type {
   DbAdapter,
   DbTableInfo,
@@ -29,42 +30,17 @@ export interface TauriConnectionInfo {
  * Save connection metadata to cred.db, then open the connection in the Rust pool.
  * Returns a DbAdapter wired to that connection handle.
  */
-export async function connectTauri(info: TauriConnectionInfo): Promise<DbAdapter> {
-  // Save to cred.db
-  await invoke("dbtable_save_connection", {
-    connection: {
-      id: info.id,
-      name: info.name,
-      filePath: info.filePath,
-      dbKey: info.dbKey ?? null,
-    },
-  });
-
-  // Open the connection in Rust
-  await invoke("dbtable_connect", { id: info.id });
-
-  return createTauriAdapter(info.id, info.name);
-}
-
-/**
- * Connect to an already-saved connection by ID.
- */
-export async function connectSaved(id: string, name: string): Promise<DbAdapter> {
-  await invoke("dbtable_connect", { id });
-  return createTauriAdapter(id, name);
-}
-
 /**
  * Connect to a database resource.
  * Rust reads configJson + credential, opens the connection, and returns a handle.
  * No secrets cross the JS boundary.
  */
-export async function connectResource(resourceId: string, name: string): Promise<DbAdapter> {
+export async function connectResource(invoke: DbTableInvoke, resourceId: string, name: string): Promise<DbAdapter> {
   const handle = await invoke<string>("cmd_connect_resource_db", { resourceId });
-  return createTauriAdapter(handle, name);
+  return createTauriAdapter(invoke, handle, name);
 }
 
-function createTauriAdapter(handle: string, displayName: string): DbAdapter {
+function createTauriAdapter(invoke: DbTableInvoke, handle: string, displayName: string): DbAdapter {
   return {
     get engine() {
       return "sqlite" as const;

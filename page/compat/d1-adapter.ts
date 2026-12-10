@@ -1,4 +1,4 @@
-import { createSqliteRunnerAdapter } from "@rightplace/db-table/src/adapters/sqlite-runner";
+import { createSqliteRunnerAdapter } from "@rightplace/db-table";
 import type { DbAdapter, DbRow } from "@rightplace/db-table";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 

@@ -2,10 +2,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { ConfirmProvider, ToastProvider } from "@rightplace/ui";
 import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import { ConnectionSettings } from "./compat/DbConnectionSection";
+import WidgetPanel from "./components/WidgetPanel.js";
 import TablesPage from "./pages/TablesPage";
-import { setViewStateBackend } from "@rightplace/applet-host-compat/compat/useViewState";
-import { TabParamsProvider } from "@rightplace/applet-host-compat/compat/useTabParams";
-import { AppletCtxProvider } from "@rightplace/applet-host-compat/compat/appletCtx";
+import { setViewStateBackend } from "./compat/useViewState.js";
+import { TabParamsProvider } from "./compat/useTabParams.js";
+import { AppletCtxProvider } from "./compat/appletCtx.js";
 
 const APPLET_ID = "@rightplace/database";
 
@@ -23,6 +24,13 @@ interface ViewStateApi {
 }
 
 export function mount(container: HTMLElement, ctx: MountCtxLike): MountReturn {
+  // The side panel: this page mounted again with tabPath "panel/database-widget" (all-Applets plan T1).
+  if (ctx.tabPath === "panel/database-widget") {
+    const panelRoot = createRoot(container);
+    panelRoot.render(<WidgetPanel />);
+    return { unmount: () => panelRoot.unmount() };
+  }
+
   // Host-managed tabs — render nothing; the host's own section handles it.
   if (ctx.tabPath === "agent" || ctx.tabPath === "automate") {
     return { unmount: () => {} };
