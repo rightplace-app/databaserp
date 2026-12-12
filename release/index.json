@@ -1,0 +1,21 @@
+{
+  "appletId": "@rightplace/database",
+  "current": "0.3.0",
+  "packageId": "rightplace.database",
+  "schema": 1,
+  "versions": {
+    "0.3.0": {
+      "commit": "3843a60c348d534a19567da2b666afaed9260c70",
+      "crateSet": "1.93.0-2",
+      "file": "0.3.0/rightplace.database-0.3.0.rpbundle.zip",
+      "kit": {
+        "digest": "878e46ae0102cbb8d243aff7c423b349469c471d19d6f3140cf25d0e45f68e2f",
+        "version": "0.1.0"
+      },
+      "minHostVersion": "1.0.0-rc.20",
+      "sha256": "3a8a446e7815acb44f1c6da07cadf4a72d549a602bcea46f178a879bac81e3ca",
+      "signed": true,
+      "size": 92095
+    }
+  }
+}
