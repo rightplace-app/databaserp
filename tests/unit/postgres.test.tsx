@@ -18,15 +18,17 @@ it("renders saved connection fields and keeps a blank password out of resource c
   vi.stubGlobal("React", React);
   const setConfig = vi.fn();
   const saveConnectionSecret = vi.fn();
-  const ctx = { resourceId: "fixture", sdk: { resource: { setConfig }, resources: { get: async () => savedRow } }, methods: { saveConnectionSecret } } as unknown as AppletCtx;
+  const choose = vi.fn().mockResolvedValue(true);
+  const ctx = { resourceId: "fixture", sdk: { sqlConnection: { choose }, resource: { setConfig }, resources: { get: async () => savedRow } }, methods: { saveConnectionSecret } } as unknown as AppletCtx;
   const el = document.createElement("div");
   const root = createRoot(el);
   try {
     await act(async () => root.render(<ConnectionSettings ctx={ctx} />));
     expect(Array.from(el.querySelectorAll("input"), i => i.value)).toEqual(["localhost", "5432", "postgres", "tester", ""]);
-    await act(async () => el.querySelector("button")!.click());
+    await act(async () => Array.from(el.querySelectorAll("button")).find((b) => b.textContent === "Save")!.click());
     expect(setConfig).toHaveBeenCalledWith("fixture", { dbType: "postgres", host: "localhost", database: "postgres", user: "tester", port: 5432, ssl: true });
     expect(saveConnectionSecret).not.toHaveBeenCalled();
+    expect(choose).toHaveBeenCalledWith({ replace: true });
     expect(el.textContent).toContain("Saved successfully");
   } finally {
     await act(async () => root.unmount());

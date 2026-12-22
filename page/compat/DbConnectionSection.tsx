@@ -50,7 +50,8 @@ function DbConnectionSection({ resource, ctx }: { resource: Resource; ctx: Apple
   const [database, setDatabase] = useState((config.database as string) || "");
   const [user, setUser] = useState((config.user as string) || "");
   const [password, setPassword] = useState("");
-  const [ssl, setSsl] = useState(!!(config.ssl));
+  // Core connects to another computer over SSL only; without a saved value it decides by the host.
+  const [ssl, setSsl] = useState(config.ssl === undefined ? !/^(localhost|127\.|::1$)/i.test(String(config.host ?? "")) : !!config.ssl);
 
   // SQLite fields
   const filePath = (config.filePath as string) || "";
@@ -116,12 +117,14 @@ function DbConnectionSection({ resource, ctx }: { resource: Resource; ctx: Apple
       await ctx.sdk.resource.setConfig(resource.id, updatedConfig);
       savedConfig = true;
       if (secret) await ctx.methods.saveConnectionSecret({ resourceId: resource.id, secret });
+      // The settings only suggest a database: Core asks before it uses another one.
+      await ctx.sdk.sqlConnection?.choose({ replace: true });
       setSuccess(true);
       setPassword("");
       setAnonKey("");
       ctx.views?.post("database-changed", resource.id);
     } catch (err) {
-      setError(savedConfig ? "Connection saved, but the secret was not updated. Retry saving the secret." : String(err));
+      setError(savedConfig ? `The settings are saved, but not in use yet. ${String(err)}` : String(err));
     } finally {
       setSaving(false);
     }
@@ -260,7 +263,6 @@ function DbConnectionSection({ resource, ctx }: { resource: Resource; ctx: Apple
                 />
               </div>
             </div>
-            <p>Choose the connection for this database in Settings → Connections → Cloud Servers.</p>
           </div>
         )}
 
@@ -278,8 +280,18 @@ function DbConnectionSection({ resource, ctx }: { resource: Resource; ctx: Apple
           </p>
         )}
 
+        {/* What may be done to the database on this computer */}
+        <div className="flex justify-end gap-2">
+          <Button className="db-connection__access" size="sm" variant="outline" disabled={saving} onClick={() => {
+            setError(null);
+            void ctx.sdk.sqlConnection?.settings()
+              .then(() => ctx.views?.post("database-changed", resource.id))
+              .catch((err) => setError(String(err)));
+          }}>
+            Access on this computer…
+          </Button>
         {/* Save button */}
-        {dbType !== "sqlite" && <div className="flex justify-end">
+        {dbType !== "sqlite" && <>
           <Button size="sm" onClick={handleSave} disabled={saving}>
             {saving ? (
               <Loader2 size={13} className="animate-spin" />
@@ -288,7 +300,8 @@ function DbConnectionSection({ resource, ctx }: { resource: Resource; ctx: Apple
             )}
             {saving ? "Saving..." : "Save"}
           </Button>
-        </div>}
+        </>}
+        </div>
       </div>
     </div>
   );

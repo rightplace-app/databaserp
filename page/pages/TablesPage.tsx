@@ -32,7 +32,23 @@ export default function ResourceTablesPage() {
   const [loading, setLoading] = useState(true);
   const adapterRef = useRef<DbAdapter | null>(null);
 
+  const [allowChanges, setAllowChanges] = useState(false);
+
   const [revision, reconnect] = useState(0);
+  // Someone else changed the data (an agent, another page). A new identity makes the grid read
+  // again; open tabs and unsaved edits stay.
+  useEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    void ctx.sdk.dataChanges?.subscribe(() => {
+      setAdapter((shown) => shown && (Object.create(shown) as DbAdapter));
+    }).then((unsubscribe) => {
+      if (live) stop = unsubscribe;
+      else unsubscribe();
+    });
+    return () => { live = false; stop?.(); };
+  }, [ctx]);
+
   useEffect(() => {
     // The settings tab is another frame: it posts "database-changed" through ctx.views (T1).
     return ctx.views?.on("database-changed", (data) => {
@@ -67,12 +83,22 @@ export default function ResourceTablesPage() {
           try { await adapterRef.current.disconnect(); } catch { /* ok */ }
         }
 
+        // Core asks the user once per computer which database this is.
+        const connection = ctx.sdk.sqlConnection;
+        if (!connection) throw new Error("Update RightPlace to open this database.");
+        const chosen = await connection.choose();
+        if (cancelled) return;
+        if (!chosen) { setError("No database is chosen on this computer."); return; }
+        const { allowChanges: changes } = await connection.status();
+        if (cancelled) return;
+        setAllowChanges(changes);
+
         const newAdapter =
           dbType === "postgres"
             ? await connectPostgres(ctx, resourceId, res.name)
             : dbType === "d1"
-            ? connectD1(ctx, resourceId, String(config.accountId ?? ""), String(config.databaseId ?? ""), res.name)
-            : await connectResource(ctx.sdk.dbTable!.invoke, resourceId, res.name);
+            ? connectD1(ctx, resourceId, res.name, changes)
+            : await connectResource(ctx.sdk.dbTable!.invoke, resourceId, res.name, changes);
         if (cancelled) { await newAdapter.disconnect(); return; }
         adapterRef.current = newAdapter;
         setAdapter(newAdapter);
@@ -106,6 +132,21 @@ export default function ResourceTablesPage() {
 
   const [statusInfo, setStatusInfo] = useState<DbStatusInfo | null>(null);
 
+  const openSettings = useCallback(() => {
+    const connection = ctx.sdk.sqlConnection;
+    if (!connection) return;
+    const before = allowChanges;
+    void (async () => {
+      try {
+        const chosen = await connection.settings();
+        const after = chosen ? (await connection.status()).allowChanges : null;
+        if (after !== before) reconnect((v) => v + 1);
+      } catch (err) {
+        setError(String(err));
+      }
+    })();
+  }, [ctx, allowChanges]);
+
   if (loading) {
     return (
       <div className="page-resource-tables flex h-full bg-background items-center justify-center">
@@ -120,7 +161,7 @@ export default function ResourceTablesPage() {
         <div className="text-center max-w-[320px]">
           <AlertCircle size={24} className="mx-auto mb-3 opacity-30" />
           <p>{error}</p>
-          <button className="db-connection__retry mt-3 underline" onClick={() => reconnect(v => v + 1)}>Retry</button>
+          <button className="db-connection__retry mt-3 underline" onClick={() => reconnect(v => v + 1)}>Open again</button>
         </div>
       </div>
     );
@@ -141,7 +182,7 @@ export default function ResourceTablesPage() {
     <div className="page-resource-tables flex h-full bg-background flex-col">
       <DbTable
         adapter={adapter}
-        allowSchemaMutations={adapter.engine !== "postgresql"}
+        allowSchemaMutations={allowChanges && adapter.engine !== "postgresql"}
         initialState={(viewState.tableState as unknown as DbTableState | undefined) ?? undefined}
         onStateChange={handleStateChange}
         initialSqlHistory={viewState.sqlHistory}
@@ -158,6 +199,9 @@ export default function ResourceTablesPage() {
         {statusInfo?.totalRows != null && (
           <span className="page-resource-tables__footer-rows">{statusInfo.totalRows.toLocaleString()} row{statusInfo.totalRows !== 1 ? "s" : ""}</span>
         )}
+        <button className="page-resource-tables__footer-access shrink-0 opacity-70 hover:opacity-100" onClick={openSettings}>
+          {allowChanges ? "Changes allowed" : "View only"}
+        </button>
       </div>
     </div>
   );

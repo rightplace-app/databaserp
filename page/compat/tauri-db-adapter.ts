@@ -19,34 +19,30 @@ import type {
   DbQueryResult,
 } from "@rightplace/db-table";
 
-export interface TauriConnectionInfo {
-  id: string;
-  name: string;
-  filePath: string;
-  dbKey?: string;
-}
-
-/**
- * Save connection metadata to cred.db, then open the connection in the Rust pool.
- * Returns a DbAdapter wired to that connection handle.
- */
 /**
  * Connect to a database resource.
- * Rust reads configJson + credential, opens the connection, and returns a handle.
+ * Core opens the file the user chose and returns a handle.
  * No secrets cross the JS boundary.
  */
-export async function connectResource(invoke: DbTableInvoke, resourceId: string, name: string): Promise<DbAdapter> {
+export async function connectResource(invoke: DbTableInvoke, resourceId: string, name: string, allowChanges: boolean): Promise<DbAdapter> {
   const handle = await invoke<string>("cmd_connect_resource_db", { resourceId });
-  return createTauriAdapter(invoke, handle, name);
+  return createTauriAdapter(invoke, handle, name, allowChanges);
 }
 
-function createTauriAdapter(invoke: DbTableInvoke, handle: string, displayName: string): DbAdapter {
+function createTauriAdapter(invoke: DbTableInvoke, handle: string, displayName: string, allowChanges: boolean): DbAdapter {
   return {
     get engine() {
       return "sqlite" as const;
     },
     get displayName() {
       return `SQLite: ${displayName}`;
+    },
+
+    async getCapabilities() {
+      return {
+        canReadRows: true, canInsert: allowChanges, canUpdate: allowChanges, canDelete: allowChanges,
+        canExecuteReadSql: true, canExecuteMutationSql: allowChanges, canAlterSchema: allowChanges,
+      };
     },
 
     async listTables(): Promise<DbTableInfo[]> {

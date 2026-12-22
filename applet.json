@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "runtime": "portable",
   "id": "@rightplace/database",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "package": {
     "sdkVersion": "^0.1.0",
     "minHostVersion": "1.0.0-rc.20",
@@ -20,7 +20,7 @@
   "color": "#22c55e",
   "category": "Data & Storage",
   "description": "Connect to MySQL, PostgreSQL, SQLite, Supabase, Cloudflare D1. Browse tables and run SQL queries.",
-  "agent_instruction": "Connect to local or remote SQL databases (MySQL, PostgreSQL, SQLite, Supabase, Cloudflare D1) bound to a `database` resource. Read-only verbs: query, listTables. Write verbs: execute (DDL/DML mutations). Credential write: credentials.store. The `@rightplace/database.execute` verb is destructive — ships `defaultEnabled: false`; agent must request user opt-in before running. Resource configJson carries connection metadata (`dbType`, `host`, `port`, `database`, `filePath`, etc.); secrets live in the host vault and never traverse JS.",
+  "agent_instruction": "Connect to local or remote SQL databases (MySQL, PostgreSQL, SQLite, Supabase, Cloudflare D1) bound to a `database` resource. Read-only verbs: query, listTables. Write verbs: execute (DDL/DML mutations). Credential write: credentials.store. The `@rightplace/database.execute` verb is destructive — ships `defaultEnabled: false`; agent must request user opt-in before running, and the user must turn on Allow changes for the database. The user chooses the database on each computer; `sql_not_assigned` means it is not chosen yet: ask the user to open the database in RightPlace once. Resource configJson carries connection metadata (`dbType`, `host`, `port`, `database`, `filePath`, etc.); secrets live in the host vault and never traverse JS.",
   "maturity": "stable",
   "published": true,
   "defaultTabType": "database",
