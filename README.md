@@ -1,6 +1,6 @@
 # Database
 
-Connect to MySQL, PostgreSQL, SQLite, Supabase, Cloudflare D1. Browse tables and run SQL queries.
+Open Cloudflare D1, PostgreSQL and SQLite databases. Browse tables and run SQL.
 
 Applet id: `@rightplace/database`.
 

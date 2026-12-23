@@ -19,8 +19,8 @@
   "icon": "Database",
   "color": "#22c55e",
   "category": "Data & Storage",
-  "description": "Connect to MySQL, PostgreSQL, SQLite, Supabase, Cloudflare D1. Browse tables and run SQL queries.",
-  "agent_instruction": "Connect to local or remote SQL databases (MySQL, PostgreSQL, SQLite, Supabase, Cloudflare D1) bound to a `database` resource. Read-only verbs: query, listTables. Write verbs: execute (DDL/DML mutations). Credential write: credentials.store. The `@rightplace/database.execute` verb is destructive — ships `defaultEnabled: false`; agent must request user opt-in before running, and the user must turn on Allow changes for the database. The user chooses the database on each computer; `sql_not_assigned` means it is not chosen yet: ask the user to open the database in RightPlace once. Resource configJson carries connection metadata (`dbType`, `host`, `port`, `database`, `filePath`, etc.); secrets live in the host vault and never traverse JS.",
+  "description": "Open Cloudflare D1, PostgreSQL and SQLite databases. Browse tables and run SQL.",
+  "agent_instruction": "Connect to local or remote SQL databases (Cloudflare D1, PostgreSQL, SQLite) bound to a `database` resource. Read-only verbs: query, listTables. Write verbs: execute (DDL/DML mutations). Credential write: credentials.store. The `@rightplace/database.execute` verb is destructive — ships `defaultEnabled: false`; agent must request user opt-in before running, and the user must turn on Allow changes for the database. The user chooses the database on each computer; `sql_not_assigned` means it is not chosen yet: ask the user to open the database in RightPlace once. Resource configJson carries connection metadata (`dbType`, `host`, `port`, `database`, `filePath`, etc.); secrets live in the host vault and never traverse JS.",
   "maturity": "stable",
   "published": true,
   "defaultTabType": "database",
@@ -316,12 +316,6 @@
           "secretField": "dbKey",
           "providerField": "dbType",
           "authType": "encryption_key"
-        },
-        {
-          "keyTemplate": "db-{resourceId}",
-          "secretField": "anonKey",
-          "providerField": "dbType",
-          "authType": "api_key"
         }
       ]
     },
@@ -333,8 +327,8 @@
         "label": "Database Type",
         "options": [
           {
-            "value": "mysql",
-            "label": "MySQL"
+            "value": "d1",
+            "label": "Cloudflare D1"
           },
           {
             "value": "postgres",
@@ -343,17 +337,9 @@
           {
             "value": "sqlite",
             "label": "SQLite"
-          },
-          {
-            "value": "supabase",
-            "label": "Supabase"
-          },
-          {
-            "value": "d1",
-            "label": "Cloudflare D1"
           }
         ],
-        "defaultValue": "mysql"
+        "defaultValue": "d1"
       },
       {
         "id": "host",
@@ -364,11 +350,6 @@
         "visibility": {
           "logic": "any",
           "conditions": [
-            {
-              "fieldId": "dbType",
-              "op": "eq",
-              "value": "mysql"
-            },
             {
               "fieldId": "dbType",
               "op": "eq",
@@ -388,16 +369,11 @@
             {
               "fieldId": "dbType",
               "op": "eq",
-              "value": "mysql"
-            },
-            {
-              "fieldId": "dbType",
-              "op": "eq",
               "value": "postgres"
             }
           ]
         },
-        "placeholder": "PostgreSQL 5432 / MySQL 3306"
+        "placeholder": "5432"
       },
       {
         "id": "database",
@@ -407,11 +383,6 @@
         "visibility": {
           "logic": "any",
           "conditions": [
-            {
-              "fieldId": "dbType",
-              "op": "eq",
-              "value": "mysql"
-            },
             {
               "fieldId": "dbType",
               "op": "eq",
@@ -431,11 +402,6 @@
             {
               "fieldId": "dbType",
               "op": "eq",
-              "value": "mysql"
-            },
-            {
-              "fieldId": "dbType",
-              "op": "eq",
               "value": "postgres"
             }
           ]
@@ -449,11 +415,6 @@
         "visibility": {
           "logic": "any",
           "conditions": [
-            {
-              "fieldId": "dbType",
-              "op": "eq",
-              "value": "mysql"
-            },
             {
               "fieldId": "dbType",
               "op": "eq",
@@ -471,11 +432,6 @@
         "visibility": {
           "logic": "any",
           "conditions": [
-            {
-              "fieldId": "dbType",
-              "op": "eq",
-              "value": "mysql"
-            },
             {
               "fieldId": "dbType",
               "op": "eq",
@@ -535,39 +491,6 @@
               "fieldId": "encrypted",
               "op": "eq",
               "value": true
-            }
-          ]
-        }
-      },
-      {
-        "id": "supabaseUrl",
-        "type": "text",
-        "key": "url",
-        "label": "Supabase URL",
-        "placeholder": "https://<project>.supabase.co",
-        "visibility": {
-          "logic": "all",
-          "conditions": [
-            {
-              "fieldId": "dbType",
-              "op": "eq",
-              "value": "supabase"
-            }
-          ]
-        }
-      },
-      {
-        "id": "anonKey",
-        "type": "rp-secret-input",
-        "key": "anonKey",
-        "label": "Anon Key",
-        "visibility": {
-          "logic": "all",
-          "conditions": [
-            {
-              "fieldId": "dbType",
-              "op": "eq",
-              "value": "supabase"
             }
           ]
         }

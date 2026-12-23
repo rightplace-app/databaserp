@@ -12,7 +12,7 @@ Run a SELECT (read) or DDL/DML mutation (write) against the connected database. 
 1. **Pick the verb.**
    - One SELECT → `@rightplace/database.query` (read-only, runs without user opt-in). On SQLite and D1 also `PRAGMA table_info(...)`, `index_list(...)`, `foreign_key_list(...)`.
    - INSERT, UPDATE, DELETE, CREATE / ALTER / DROP → `@rightplace/database.execute` (destructive — `defaultEnabled: false`; agent must request user opt-in before invoking).
-2. **Author the SQL.** Use the engine's dialect (e.g. backticks for MySQL, double-quotes for Postgres, no `LIMIT` keyword on Cloudflare D1 ALTERs). For mutations, NEVER chain unrelated statements in one call — issue one statement at a time so error attribution is clear.
+2. **Author the SQL.** Use the engine's dialect (double quotes around names in PostgreSQL, no `LIMIT` keyword on Cloudflare D1 ALTERs). For mutations, NEVER chain unrelated statements in one call — issue one statement at a time so error attribution is clear.
 3. **Run.** Call `db.query { resourceId, sql }` or `db.execute { resourceId, sql }`. Returns `{ rows, rowCount }` (query, on D1 and PostgreSQL also `columns`) or `{ affectedRows }` (execute). `params` are strings.
 4. **Surface result.** For queries, render rows as a small table; truncate beyond ~50 rows and tell the user. For mutations, confirm `affectedRows` matches expectation.
 

@@ -10,7 +10,7 @@ List tables in the connected database with row + column counts. Read-only.
 ## Steps
 
 2. **List tables.** Call `@rightplace/database.listTables` with `{ resourceId }`. Returns an array of `{ name, rowCount?, columnCount?, schema? }` rows (engine-dependent — `rowCount` may be omitted for remote engines that would require a full scan).
-3. **Render.** Group by schema (Postgres / Supabase) or list flat (SQLite / MySQL / D1). Lead with table name, then row/column counts when known.
+3. **Render.** Group by schema (PostgreSQL) or list flat (SQLite / D1). Lead with table name, then row/column counts when known.
 4. **Drill-down.** If the user asks about a specific table's columns, run `@rightplace/database.query` with a small `SELECT * FROM <table> LIMIT 0` to fetch columns, or use the engine's `information_schema` / `sqlite_master` query as appropriate.
 
 ## Constraints
