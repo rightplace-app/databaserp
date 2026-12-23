@@ -77,7 +77,17 @@ it("stays closed when the user cancels, and can be asked again", async () => {
   connection.choose.mockResolvedValueOnce(false);
   await open(connection);
   expect(el.textContent).toContain("No database is chosen on this computer.");
-  await act(async () => button("Open again").click());
+  await act(async () => button("Open database").click());
+  expect(el.querySelector("[data-testid=grid]")).toBeTruthy();
+});
+
+it("does not ask again at once after the user disconnects it", async () => {
+  await open(connection);
+  connection.settings.mockResolvedValue(false);
+  await act(async () => button("View only").click());
+  expect(connection.choose).toHaveBeenCalledTimes(1);
+  expect(el.textContent).toContain("No database is chosen on this computer.");
+  await act(async () => button("Open database").click());
   expect(el.querySelector("[data-testid=grid]")).toBeTruthy();
 });
 

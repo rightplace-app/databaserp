@@ -23,6 +23,8 @@ interface TablesViewState {
 }
 const DEFAULT_TABLES_STATE: TablesViewState = { tableState: null, sqlHistory: [] };
 
+const NOT_CHOSEN = "No database is chosen on this computer.";
+
 export default function ResourceTablesPage() {
   const ctx = useAppletCtx();
   const { resourceId } = useTabParams<{ resourceId: string }>();
@@ -88,7 +90,7 @@ export default function ResourceTablesPage() {
         if (!connection) throw new Error("Update RightPlace to open this database.");
         const chosen = await connection.choose();
         if (cancelled) return;
-        if (!chosen) { setError("No database is chosen on this computer."); return; }
+        if (!chosen) { setError(NOT_CHOSEN); return; }
         const { allowChanges: changes } = await connection.status();
         if (cancelled) return;
         setAllowChanges(changes);
@@ -139,8 +141,9 @@ export default function ResourceTablesPage() {
     void (async () => {
       try {
         const chosen = await connection.settings();
-        const after = chosen ? (await connection.status()).allowChanges : null;
-        if (after !== before) reconnect((v) => v + 1);
+        // Disconnected there: say so, and ask again only when the user wants it open.
+        if (!chosen) { setError(NOT_CHOSEN); return; }
+        if ((await connection.status()).allowChanges !== before) reconnect((v) => v + 1);
       } catch (err) {
         setError(String(err));
       }
@@ -161,7 +164,7 @@ export default function ResourceTablesPage() {
         <div className="text-center max-w-[320px]">
           <AlertCircle size={24} className="mx-auto mb-3 opacity-30" />
           <p>{error}</p>
-          <button className="db-connection__retry mt-3 underline" onClick={() => reconnect(v => v + 1)}>Open again</button>
+          <button className="db-connection__retry mt-3 underline" onClick={() => reconnect(v => v + 1)}>Open database</button>
         </div>
       </div>
     );
