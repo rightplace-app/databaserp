@@ -5,6 +5,7 @@ import {
   Button,
   Input,
   Label,
+  SettingsPanel,
   Switch,
 } from "@rightplace/ui";
 interface Resource {
@@ -25,9 +26,13 @@ export function ConnectionSettings({ ctx }: { ctx: AppletCtx }) {
     }).catch(err => { if (active) setError(String(err)); });
     return () => { active = false; };
   }, [ctx.resourceId]);
-  if (error) return <p className="db-connection__error text-destructive" role="alert">{error}</p>;
-  if (!resource || resource.id !== ctx.resourceId) return <p className="db-connection__loading">Loading connection…</p>;
-  return <DbConnectionSection key={resource.id} resource={resource} ctx={ctx} />;
+  return (
+    <SettingsPanel title="Connection" className="db-connection-settings">
+      {error ? <p className="db-connection__error mt-4 text-destructive" role="alert">{error}</p>
+        : !resource || resource.id !== ctx.resourceId ? <p className="db-connection__loading mt-4">Loading connection…</p>
+        : <DbConnectionSection key={resource.id} resource={resource} ctx={ctx} />}
+    </SettingsPanel>
+  );
 }
 
 const DB_TYPES = [
@@ -133,7 +138,7 @@ function DbConnectionSection({ resource, ctx }: { resource: Resource; ctx: Apple
   const dbTypeLabel = DB_TYPES.find((t) => t.value === dbType)?.label || dbType;
 
   return (
-    <div className="db-connection space-y-4">
+    <div className="db-connection mt-4 space-y-4">
       {/* Connection card */}
       <div className="rounded-lg border border-border bg-card p-4 space-y-4">
         {/* DB type badge */}
