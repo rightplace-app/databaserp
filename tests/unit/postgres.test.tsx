@@ -10,7 +10,7 @@ const savedRow = { id: "fixture", configJson: JSON.stringify({
   dbType: "postgres", host: "localhost", database: "postgres", user: "tester", ssl: true,
 }) };
 vi.mock("@rightplace/ui", () => ({
-  Button: "button", Label: "label", Input: "input", Switch: ({ checked }: { checked: boolean }) => <span>{String(checked)}</span>,
+  Button: "button", Label: "label", Input: "input", SettingsPanel: "div", Switch: ({ checked }: { checked: boolean }) => <span>{String(checked)}</span>,
 }));
 
 it("renders saved connection fields and keeps a blank password out of resource config", async () => {
