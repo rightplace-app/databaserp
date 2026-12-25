@@ -551,8 +551,8 @@
   "skills": [
     {
       "id": "browse-tables",
-      "title": "Browse Tables",
-      "description": "List tables in the connected database with row + column counts. Read-only.",
+      "title": "List the tables in a database",
+      "description": "Shows which tables a connected database has, their row counts and columns, read-only. Use for \"what's in this database?\", \"show me the schema\", \"which columns does the users table have?\".",
       "path": "skills/browse-tables.md",
       "requires": [
         {
@@ -565,8 +565,8 @@
     },
     {
       "id": "connect-to-database",
-      "title": "Connect to Database",
-      "description": "Open a connection to the database resource so other verbs (`@rightplace/database.query`, `@rightplace/database.execute`, `@rightplace/database.listTables`) can run against it. Connection metadata lives in the resource `configJson`; the s...",
+      "title": "Fix a database that will not connect",
+      "description": "Explains which databases can be opened and what to do when one refuses: not chosen yet, view only, sign-in expired or offline. Use for \"why can't you open my database?\", \"it says read only\", \"do you support Postgres?\".",
       "path": "skills/connect-to-database.md",
       "requires": [
         {
@@ -582,8 +582,8 @@
     },
     {
       "id": "run-sql-query",
-      "title": "Run SQL Query",
-      "description": "Run a SELECT (read) or DDL/DML mutation (write) against the connected database. `@rightplace/database.query` is read-only; `@rightplace/database.execute` is destructive.",
+      "title": "Query or change data with SQL",
+      "description": "Runs SQL on a connected database to look up or count records, or, after confirmation, insert, update, delete or alter. Use for \"how many orders came in this week?\", \"show customers from Canada\", \"add a status column\".",
       "path": "skills/run-sql-query.md",
       "requires": [
         {
