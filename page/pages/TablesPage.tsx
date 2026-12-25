@@ -1,12 +1,17 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useConfirm } from "@rightplace/ui";
+import { useSidebarHost } from "@rightplace/applet-sdk/v2";
+import type { FooterContent, SidebarAction, SidebarHostMenuPresenter } from "@rightplace/applet-sdk/v2";
 import { useViewState } from "../compat/useViewState.js";
 import { useTabParams } from "../compat/useTabParams.js";
 import { DbTable } from "@rightplace/db-table";
-import type { DbAdapter, DbTableState, DbStatusInfo } from "@rightplace/db-table";
+import type { DbAdapter, DbTableSidebarSnapshot, DbTableState, DbStatusInfo } from "@rightplace/db-table";
 import { connectResource } from "../compat/tauri-db-adapter";
 import { useAppletCtx } from "../compat/appletCtx.js";
 import { connectPostgres } from "../compat/postgres-adapter";
 import { connectD1 } from "../compat/d1-adapter";
+import { buildDatabaseSidebarModel, dispatchDatabaseSidebarAction } from "../lib/database-host-sidebar";
+import { buildDatabaseFooter, DATABASE_FOOTER_ACCESS_ID } from "../lib/database-footer";
 import { Database, AlertCircle } from "lucide-react";
 
 interface Resource {
@@ -30,6 +35,7 @@ export default function ResourceTablesPage() {
   const { resourceId } = useTabParams<{ resourceId: string }>();
   const [viewState, setViewState] = useViewState("db-tables", DEFAULT_TABLES_STATE);
   const [adapter, setAdapter] = useState<DbAdapter | null>(null);
+  const [statusInfo, setStatusInfo] = useState<DbStatusInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const adapterRef = useRef<DbAdapter | null>(null);
@@ -65,6 +71,8 @@ export default function ResourceTablesPage() {
     setError(null);
     setLoading(true);
     setAdapter(null);
+    setSidebar(null);
+    setStatusInfo(null);
 
     (async () => {
       try {
@@ -132,7 +140,11 @@ export default function ResourceTablesPage() {
     setViewState({ sqlHistory: history });
   }, [setViewState]);
 
-  const [statusInfo, setStatusInfo] = useState<DbStatusInfo | null>(null);
+  // The grid owns the navigator's state (tables, search, expanded groups). Its snapshot
+  // lets the host sidebar draw the same navigator and call the same handlers.
+  const [sidebar, setSidebar] = useState<DbTableSidebarSnapshot | null>(null);
+  const confirm = useConfirm();
+  const allowSchemaMutations = Boolean(adapter && allowChanges && adapter.engine !== "postgresql");
 
   const openSettings = useCallback(() => {
     const connection = ctx.sdk.sqlConnection;
@@ -149,6 +161,117 @@ export default function ResourceTablesPage() {
       }
     })();
   }, [ctx, allowChanges]);
+
+  // ── Host sidebar (`ctx.sdk.workspaces.setSidebar`) ──────────────────
+  // No snapshot: the installed Core UI's grid predates `hideSidebar`, so it keeps its own
+  // navigator. The host menu is sent only when the grid can hand the navigator over.
+  const sidebarModel = useMemo(() => {
+    if (!adapter || loading || error || !sidebar) return null;
+    return buildDatabaseSidebarModel({
+      tables: sidebar.tables,
+      loading: sidebar.loading,
+      error: sidebar.error,
+      selectedTable: sidebar.selectedTable,
+      search: sidebar.search,
+      expandedGroupIds: sidebar.expandedGroupIds,
+      allowSchemaMutations,
+    });
+  }, [adapter, loading, error, sidebar, allowSchemaMutations]);
+
+  const requestTableAction = useCallback(async (table: string, action: "clear" | "drop") => {
+    if (!sidebar || !allowSchemaMutations) return;
+    const ok = await confirm(action === "clear"
+      ? {
+          title: "Clear Table",
+          description: <>This will delete all rows from <span className="font-medium text-foreground">{table}</span>. The table structure will be preserved.</>,
+          confirmLabel: "Clear",
+          variant: "warning",
+        }
+      : {
+          title: "Drop Table",
+          description: <>This will permanently delete <span className="font-medium text-foreground">{table}</span> and all its data. This cannot be undone.</>,
+          confirmLabel: "Drop",
+          variant: "danger",
+        });
+    if (!ok) return;
+    if (action === "clear") sidebar.actions.clearTable(table);
+    else sidebar.actions.dropTable(table);
+  }, [sidebar, allowSchemaMutations, confirm]);
+
+  const handleSidebarAction = useCallback((action: SidebarAction, host: SidebarHostMenuPresenter) => {
+    dispatchDatabaseSidebarAction(action, {
+      tables: sidebar?.tables ?? [],
+      allowSchemaMutations,
+      handlers: {
+        setSearch: (search) => sidebar?.actions.setSearch(search),
+        setExpandedGroupIds: (ids) => sidebar?.actions.setExpandedGroupIds(ids),
+        openTable: (name) => sidebar?.actions.openTable(name),
+        refresh: () => sidebar?.actions.refresh(),
+        createTable: () => sidebar?.actions.createTable(),
+        requestTableAction: (table, kind) => void requestTableAction(table, kind),
+      },
+      presentMenu: (token, items) => host.presentMenu(token, items),
+    });
+  }, [sidebar, allowSchemaMutations, requestTableAction]);
+
+  const { hostSidebar } = useSidebarHost({ ctx, model: sidebarModel, onAction: handleSidebarAction });
+
+  // ── Host footer (`ctx.sdk.workspaces.setFooter`) ────────────────────
+  const workspaces = ctx.sdk.workspaces;
+  const hostFooter = hostSidebar && typeof workspaces?.setFooter === "function";
+  const sendFooter = useCallback((next: FooterContent | null) => {
+    try {
+      void workspaces?.setFooter?.(next)?.catch(() => {});
+    } catch {
+      /* an older host without the global footer */
+    }
+  }, [workspaces]);
+
+  const connected = adapter !== null;
+  const adapterEngine = adapter?.engine ?? null;
+  const adapterDisplayName = adapter?.displayName ?? null;
+  const tableCount = sidebar?.tables.length ?? 0;
+  const statusTable = statusInfo?.table ?? null;
+  const statusRows = statusInfo?.totalRows ?? null;
+  const statusEngine = statusInfo?.engine;
+  const statusDisplayName = statusInfo?.displayName;
+  const footer = useMemo(() => {
+    if (!connected || loading || error) return null;
+    return buildDatabaseFooter({
+      table: statusTable,
+      rowCount: statusRows,
+      tableCount,
+      engine: statusEngine ?? adapterEngine,
+      displayName: statusDisplayName ?? adapterDisplayName,
+      allowChanges,
+    });
+  }, [
+    connected,
+    loading,
+    error,
+    statusTable,
+    statusRows,
+    statusEngine,
+    statusDisplayName,
+    adapterEngine,
+    adapterDisplayName,
+    tableCount,
+    allowChanges,
+  ]);
+
+  useEffect(() => {
+    sendFooter(hostFooter ? footer : null);
+  }, [hostFooter, footer, sendFooter]);
+
+  useEffect(() => () => sendFooter(null), [sendFooter]);
+
+  useEffect(() => {
+    if (typeof workspaces?.onFooterAction !== "function") return;
+    const stop = workspaces.onFooterAction(({ id }) => {
+      if (id === DATABASE_FOOTER_ACCESS_ID) openSettings();
+    });
+    return typeof stop === "function" ? stop : undefined;
+  }, [workspaces, openSettings]);
 
   if (loading) {
     return (
@@ -185,27 +308,42 @@ export default function ResourceTablesPage() {
     <div className="page-resource-tables flex h-full bg-background flex-col">
       <DbTable
         adapter={adapter}
-        allowSchemaMutations={allowChanges && adapter.engine !== "postgresql"}
+        allowSchemaMutations={allowSchemaMutations}
         initialState={(viewState.tableState as unknown as DbTableState | undefined) ?? undefined}
         onStateChange={handleStateChange}
         initialSqlHistory={viewState.sqlHistory}
         onSqlHistoryChange={handleSqlHistoryChange}
         hideStatusBar
         onStatusInfo={setStatusInfo}
+        hideSidebar={hostSidebar}
+        onSidebarChange={setSidebar}
       />
-      {/* Status row: a framed page draws its own footer. */}
-      <div
-        className="page-resource-tables__footer flex items-center justify-between gap-3 border-t border-border px-3"
-        style={{ height: "var(--toolbar-height, 32px)" }}
-      >
-        <span className="page-resource-tables__footer-label truncate">{statusInfo?.table ?? ""}</span>
-        {statusInfo?.totalRows != null && (
-          <span className="page-resource-tables__footer-rows">{statusInfo.totalRows.toLocaleString()} row{statusInfo.totalRows !== 1 ? "s" : ""}</span>
-        )}
-        <button className="page-resource-tables__footer-access shrink-0 opacity-70 hover:opacity-100" onClick={openSettings}>
-          {allowChanges ? "Changes allowed" : "View only"}
-        </button>
-      </div>
+      {/* Status row: only where the host's global footer is not available. */}
+      {!hostFooter && footer && (
+        <div
+          className="page-resource-tables__footer flex items-center justify-between gap-3 border-t border-border px-3"
+          style={{ height: "var(--toolbar-height, 32px)" }}
+        >
+          <span className="page-resource-tables__footer-label truncate">{footer.label ?? ""}</span>
+          <span className="page-resource-tables__footer-items flex items-center gap-3">
+            {(footer.items ?? []).map((item, index) =>
+              item.id ? (
+                <button
+                  key={item.id}
+                  className="page-resource-tables__footer-access shrink-0 opacity-70 hover:opacity-100"
+                  onClick={openSettings}
+                >
+                  {item.text}
+                </button>
+              ) : (
+                <span key={`${index}:${item.text}`} className="page-resource-tables__footer-meta opacity-70">
+                  {item.text}
+                </span>
+              )
+            )}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
