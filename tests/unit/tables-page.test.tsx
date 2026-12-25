@@ -163,7 +163,6 @@ it("moves the navigator and status into the host sidebar and footer", async () =
   const models = () => host.setSidebar.mock.calls.map(([model]) => model).filter(Boolean);
   expect(models().at(-1)).toEqual({
     toolbar: {
-      search: { placeholder: "Search tables", query: "", results: null },
       items: [
         { type: "button", id: "create-table", icon: "Plus", label: "Create table" },
         { type: "button", id: "refresh-tables", icon: "RefreshCw", label: "Refresh tables", disabled: true },
@@ -206,7 +205,6 @@ it("moves the navigator and status into the host sidebar and footer", async () =
 
   expect(models().at(-1)).toMatchObject({
     toolbar: {
-      search: { placeholder: "Search tables", query: "", results: null },
       items: [
         { type: "button", id: "create-table", icon: "Plus", label: "Create table" },
         { type: "button", id: "refresh-tables", icon: "RefreshCw", label: "Refresh tables", disabled: false },
@@ -253,8 +251,6 @@ it("moves the navigator and status into the host sidebar and footer", async () =
   expect(actions.refresh).toHaveBeenCalledTimes(1);
   await act(async () => host.sendAction({ type: "toolbar", id: "create-table" }));
   expect(actions.createTable).toHaveBeenCalledTimes(1);
-  await act(async () => host.sendAction({ type: "search", query: "active" }));
-  expect(actions.setSearch).toHaveBeenCalledWith("active");
   await act(async () => host.sendAction({
     type: "expand", blockId: "tables", expanded: ["group:tables", "group:views"],
   }));

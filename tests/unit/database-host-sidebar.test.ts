@@ -8,7 +8,6 @@ import {
   dispatchDatabaseSidebarAction,
   CREATE_TABLE_ACTION,
   REFRESH_TABLES_ACTION,
-  SEARCH_BLOCK,
   TABLES_BLOCK,
   type DatabaseSidebarDispatchContext,
   type DatabaseSidebarHandlers,
@@ -26,7 +25,6 @@ const base: DatabaseSidebarInput = {
   loading: false,
   error: null,
   selectedTable: null,
-  search: "",
   expandedGroupIds: [],
   allowSchemaMutations: true,
 };
@@ -38,11 +36,10 @@ function treeOf(model: ReturnType<typeof buildDatabaseSidebarModel>) {
 }
 
 describe("buildDatabaseSidebarModel", () => {
-  it("shows the catalog as a Tables / Views tree with search and toolbar actions", () => {
+  it("shows the catalog as a Tables / Views tree with toolbar actions; the host searches its rows", () => {
     const model = buildDatabaseSidebarModel({ ...base, selectedTable: "users", expandedGroupIds: ["tables", "missing"] });
 
     expect(model.toolbar).toEqual({
-      search: { placeholder: "Search tables", query: "", results: null },
       items: [
         { type: "button", id: CREATE_TABLE_ACTION, icon: "Plus", label: "Create table" },
         { type: "button", id: REFRESH_TABLES_ACTION, icon: "RefreshCw", label: "Refresh tables", disabled: false },
@@ -92,18 +89,6 @@ describe("buildDatabaseSidebarModel", () => {
     ]);
   });
 
-  it("filters search results case-insensitively and keeps the group label as description", () => {
-    const model = buildDatabaseSidebarModel({ ...base, search: "USER" });
-    expect(model.toolbar?.search).toEqual({
-      placeholder: "Search tables",
-      query: "USER",
-      results: [
-        { id: "object:users", label: "users", icon: "Table2", description: "Tables", trailing: "120" },
-        { id: "object:active_users", label: "active_users", icon: "Eye", description: "Views", trailing: "5" },
-      ],
-    });
-  });
-
   it("puts domain groups from the catalog resolver before Tables and Views", () => {
     const model = buildDatabaseSidebarModel({
       ...base,
@@ -150,7 +135,6 @@ describe("buildDatabaseSidebarModel", () => {
 
 function dispatchFixture(overrides: Partial<Omit<DatabaseSidebarDispatchContext, "handlers" | "tables">> = {}) {
   const handlers: DatabaseSidebarHandlers & { [K in keyof DatabaseSidebarHandlers]: ReturnType<typeof vi.fn> } = {
-    setSearch: vi.fn(),
     setExpandedGroupIds: vi.fn(),
     openTable: vi.fn(),
     refresh: vi.fn(),
@@ -169,12 +153,10 @@ function dispatchFixture(overrides: Partial<Omit<DatabaseSidebarDispatchContext,
 }
 
 describe("dispatchDatabaseSidebarAction", () => {
-  it("routes search, refresh and create back to the grid handlers", () => {
+  it("routes refresh and create back to the grid handlers", () => {
     const { handlers, context } = dispatchFixture();
-    dispatchDatabaseSidebarAction({ type: "search", query: "us" }, context);
     dispatchDatabaseSidebarAction({ type: "toolbar", id: REFRESH_TABLES_ACTION }, context);
     dispatchDatabaseSidebarAction({ type: "toolbar", id: CREATE_TABLE_ACTION }, context);
-    expect(handlers.setSearch).toHaveBeenCalledWith("us");
     expect(handlers.refresh).toHaveBeenCalledTimes(1);
     expect(handlers.createTable).toHaveBeenCalledTimes(1);
   });
@@ -185,13 +167,13 @@ describe("dispatchDatabaseSidebarAction", () => {
     expect(handlers.createTable).not.toHaveBeenCalled();
   });
 
-  it("opens tables from the catalog tree and from search results", () => {
+  it("opens tables from the catalog tree", () => {
     const { handlers, context } = dispatchFixture();
     dispatchDatabaseSidebarAction({
       type: "select", blockId: TABLES_BLOCK, id: "object:users", ids: ["object:users"], modified: false,
     }, context);
     dispatchDatabaseSidebarAction({
-      type: "select", blockId: SEARCH_BLOCK, id: "object:orders", ids: ["object:orders"], modified: false,
+      type: "select", blockId: TABLES_BLOCK, id: "object:orders", ids: ["object:orders"], modified: false,
     }, context);
     dispatchDatabaseSidebarAction({
       type: "select", blockId: TABLES_BLOCK, id: "group:tables", ids: ["group:tables"], modified: false,

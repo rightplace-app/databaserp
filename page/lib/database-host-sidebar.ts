@@ -8,8 +8,6 @@ import type { ContextMenuItem } from "@rightplace/ui";
 import { Eraser, Trash2 } from "lucide-react";
 
 export const TABLES_BLOCK = "tables";
-/** The host draws toolbar.search results in place of the body with this block id. */
-export const SEARCH_BLOCK = "search";
 export const CREATE_TABLE_ACTION = "create-table";
 export const REFRESH_TABLES_ACTION = "refresh-tables";
 export const GROUP_ROW_PREFIX = "group:";
@@ -64,7 +62,6 @@ export interface DatabaseSidebarInput {
   loading: boolean;
   error: Error | string | null;
   selectedTable: string | null;
-  search: string;
   expandedGroupIds: string[];
   /** Optional domain grouping, as passed to `DbTable`. */
   catalogGroupResolver?: (tables: DbTableInfo[]) => DbCatalogGroup[];
@@ -81,31 +78,17 @@ function tableIcon(type: DbTableInfo["type"]): "Table2" | "Eye" {
   return type === "view" ? "Eye" : "Table2";
 }
 
-function tableItem(item: DbTableInfo, description?: string): SidebarItem {
+function tableItem(item: DbTableInfo): SidebarItem {
   return {
     id: objectRowId(item.name),
     label: item.name,
     icon: tableIcon(item.type),
-    ...(description ? { description } : {}),
     ...(item.rowCount != null ? { trailing: item.rowCount.toLocaleString("en-US") } : {}),
   };
 }
 
 export function buildDatabaseSidebarModel(input: DatabaseSidebarInput): SidebarModel {
   const groups = buildSidebarCatalog(input.tables, input.catalogGroupResolver);
-  const groupLabels = new Map<string, string>();
-  for (const group of groups) {
-    for (const item of group.items) groupLabels.set(item.name, group.label);
-  }
-
-  // The in-page search filters table names case-insensitively; the host draws
-  // the results in place of the body while `query` is not empty.
-  const results = input.search
-    ? input.tables
-        .filter((item) => item.name.toLowerCase().includes(input.search.toLowerCase()))
-        .map((item) => tableItem(item, groupLabels.get(item.name)))
-    : null;
-
   const toolbarItems: SidebarToolbarItem[] = [
     ...(input.allowSchemaMutations
       ? [{ type: "button" as const, id: CREATE_TABLE_ACTION, icon: "Plus", label: "Create table" }]
@@ -152,17 +135,14 @@ export function buildDatabaseSidebarModel(input: DatabaseSidebarInput): SidebarM
 
   const notice = errorText(input.error);
   return {
-    toolbar: {
-      search: { placeholder: "Search tables", query: input.search, results },
-      items: toolbarItems,
-    },
+    // No search of its own: the host searches the rows.
+    toolbar: { items: toolbarItems },
     ...(notice ? { notice: { text: notice, tone: "attention" as const } } : {}),
     body,
   };
 }
 
 export interface DatabaseSidebarHandlers {
-  setSearch(search: string): void;
   setExpandedGroupIds(ids: string[]): void;
   openTable(name: string): void;
   refresh(): void;
@@ -195,9 +175,6 @@ export function dispatchDatabaseSidebarAction(
 ): void {
   const { handlers } = context;
   switch (action.type) {
-    case "search":
-      handlers.setSearch(action.query);
-      return;
     case "toolbar":
       if (action.id === CREATE_TABLE_ACTION) {
         if (context.allowSchemaMutations) handlers.createTable();
@@ -206,7 +183,7 @@ export function dispatchDatabaseSidebarAction(
       }
       return;
     case "select": {
-      if (action.blockId !== TABLES_BLOCK && action.blockId !== SEARCH_BLOCK) return;
+      if (action.blockId !== TABLES_BLOCK) return;
       const name = tableNameOfRow(action.id);
       if (name) handlers.openTable(name);
       return;
@@ -222,7 +199,7 @@ export function dispatchDatabaseSidebarAction(
       return;
     }
     case "contextMenu": {
-      if (action.blockId !== TABLES_BLOCK && action.blockId !== SEARCH_BLOCK) return;
+      if (action.blockId !== TABLES_BLOCK) return;
       if (action.id === null || !context.allowSchemaMutations) return;
       const name = tableNameOfRow(action.id);
       if (!name) return;

@@ -172,7 +172,6 @@ export default function ResourceTablesPage() {
       loading: sidebar.loading,
       error: sidebar.error,
       selectedTable: sidebar.selectedTable,
-      search: sidebar.search,
       expandedGroupIds: sidebar.expandedGroupIds,
       allowSchemaMutations,
     });
@@ -203,7 +202,6 @@ export default function ResourceTablesPage() {
       tables: sidebar?.tables ?? [],
       allowSchemaMutations,
       handlers: {
-        setSearch: (search) => sidebar?.actions.setSearch(search),
         setExpandedGroupIds: (ids) => sidebar?.actions.setExpandedGroupIds(ids),
         openTable: (name) => sidebar?.actions.openTable(name),
         refresh: () => sidebar?.actions.refresh(),
