@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "Run this SQL query",
+    "Count the orders in the database from last month",
+    "Which customers in the users table have no email?",
+    "Bad rows in the database need to be deleted",
+    "SELECT from table",
+    "Add a column to the SQLite table",
+    "I want to see the ten biggest sales from our records database",
+    "Update every pending record to archived with a mutation",
+    "show me all orders over 100 dollars",
+    "count how many users signed up in March",
+    "add a column called phone to customers",
+    "delete the test rows where email ends with example.com",
+    "run SELECT * FROM products LIMIT 5",
+    "who are my top ten buyers this year",
+    "update Sam's address in the database",
+    "create a table for book loans with due dates",
+    "How many people signed up last week? The answer is in our records",
+    "Who are our top ten spenders, straight from the data",
+    "Someone's email is wrong in the users records, correct row 42",
+    "Add a nickname column to the members one",
+    "Clean out the test orders from yesterday, I'll approve",
+    "Are there duplicate phone numbers among the contacts in Postgres?",
+    "Sum up March revenue from the payments stuff",
+    "Give me the five latest entries in the error log table"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "List the tables in this database",
+    "Show me the database schema",
+    "What columns does the users table have?",
+    "I don't know what data this database even holds",
+    "show tables",
+    "Give me an overview of the SQLite file's structure with row counts",
+    "I want to confirm the orders table exists before querying",
+    "Group the Postgres relations by schema for me",
+    "what tables are in this database?",
+    "show me the schema",
+    "list tables",
+    "how many rows does each table have",
+    "I inherited a sqlite file and have no idea what's inside",
+    "does a customers table exist here",
+    "what columns does the orders table have",
+    "give me an overview of the db structure for my assignment",
+    "What kinds of records are we even keeping in this backend thing?",
+    "How big is each bucket of rows? I suspect one is huge",
+    "Is there something like an invoices sheet inside our SQLite file?",
+    "Which columns does customers have? I forget what we call the email one",
+    "Give me the lay of the data land before I ask anything clever",
+    "The new dev wants to see the skeleton of our storage",
+    "Did the migration actually create the audit_log one?",
+    "I inherited this .db file, what's in it?"
+  ]
+}

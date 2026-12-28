@@ -1,0 +1,29 @@
+{
+  "format": "chunk-1",
+  "requests": [
+    "Connect to my database",
+    "Fix the read-only error on my database so changes are allowed",
+    "Which kinds of databases can RightPlace open?",
+    "The database says it was not assigned on this computer",
+    "database won't open",
+    "My Cloudflare D1 keeps asking me to sign in again",
+    "I want to get my Postgres resource working instead of erroring",
+    "A change was sent but the answer got lost, what now?",
+    "why cant I connect to my database",
+    "it says the database is read only, what now",
+    "connect me to the postgres server",
+    "which kinds of databases can this open?",
+    "I get sql_not_assigned, help",
+    "does it work with MySQL?",
+    "the database keeps asking me to sign in to Cloudflare again",
+    "my query failed saying offline, is the connection broken",
+    "It says sql_read_only when you try to save, what do I do?",
+    "Can RightPlace even talk to our MySQL box?",
+    "Something about not assigned on this computer, the data thing worked on my old laptop",
+    "The Cloudflare one suddenly wants me to authenticate again",
+    "You got outcome unknown on that update, did it go through, should we retry?",
+    "Which flavours of storage can this app look into?",
+    "I changed the resource's settings yet it still refuses to open the data",
+    "Why can you read Postgres but not write to it?"
+  ]
+}
