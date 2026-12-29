@@ -550,6 +550,12 @@
   ],
   "skills": [
     {
+      "id": "handed-context",
+      "title": "What you can do with a handed item",
+      "description": "The short text an agent gets together with an rpid of this Applet. Read a fuller skill before acting.",
+      "path": "skills/handed-context.md"
+    },
+    {
       "id": "browse-tables",
       "title": "List the tables in a database",
       "description": "Shows which tables a connected database has, their row counts and columns, read-only. Use for \"what's in this database?\", \"show me the schema\", \"which columns does the users table have?\".",
