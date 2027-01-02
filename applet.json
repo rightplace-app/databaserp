@@ -197,8 +197,9 @@
       "name": "@rightplace/database.execute",
       "category": "data",
       "permission": "database:write",
+      "approval": "ask",
       "defaultEnabled": false,
-      "description": "Execute a mutating SQL statement (INSERT / UPDATE / DELETE / DDL). Returns affectedRows. Destructive.",
+      "description": "Execute a mutating SQL statement (INSERT / UPDATE / DELETE / DDL). Returns affectedRows. SQL that deletes (DELETE, DROP, TRUNCATE, REPLACE) or that RightPlace cannot judge is shown to the person, who is asked each time.",
       "handler": "backend",
       "paramsSchema": {
         "type": "object",
@@ -226,6 +227,46 @@
       "tags": [
         "kind:action",
         "safety:destructive"
+      ]
+    },
+    {
+      "name": "@rightplace/database.checkApproval",
+      "category": "query",
+      "permission": "database:read",
+      "approval": "check",
+      "defaultEnabled": true,
+      "description": "What a statement would delete, for RightPlace to ask the person about.",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "caller": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "method",
+          "params",
+          "caller"
+        ],
+        "additionalProperties": true
+      },
+      "returnsSchema": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "tags": [
+        "kind:getter",
+        "safety:read-only"
       ]
     },
     {

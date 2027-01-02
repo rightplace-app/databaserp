@@ -9,6 +9,7 @@
 //! The Zod params schemas of the TypeScript dropped unknown keys before the
 //! body ran, so the args here contain only the keys the schema declares.
 
+mod approval;
 mod js;
 
 use js::{error_string, null_read_error, to_js_string, truthy};
@@ -23,6 +24,7 @@ rp_applet_guest::methods! {
     getResourceContext => get_resource_context,
     query => query,
     execute => execute,
+    checkApproval => check_approval,
     listTables => list_tables,
 }
 
@@ -72,6 +74,10 @@ fn query(ctx: &Ctx, params: Value) -> R {
 
 fn execute(ctx: &Ctx, params: Value) -> R {
     sql_row(ctx, "sqlConnection.execute", pick(&params, &["resourceId", "sql"], &["params"])?)
+}
+
+fn check_approval(ctx: &Ctx, params: Value) -> R {
+    approval::check(ctx, params)
 }
 
 fn list_tables(ctx: &Ctx, params: Value) -> R {
